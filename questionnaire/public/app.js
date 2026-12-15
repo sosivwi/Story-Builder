@@ -15,10 +15,11 @@
     { id: 3, label: '3. Length & shots' },
     { id: 4, label: '4. Topic & outline' },
     { id: 5, label: '5. Style & rules' },
-    { id: 6, label: '6. Cast & visuals' },
-    { id: 7, label: '7. Locations' },
-    { id: 8, label: '8. Flow & notes' },
-    { id: 9, label: '9. Review & PDF' }
+    { id: 6, label: '6. Voice & delivery' },
+    { id: 7, label: '7. Cast & visuals' },
+    { id: 8, label: '8. Locations' },
+    { id: 9, label: '9. Flow & notes' },
+    { id: 10, label: '10. Review & export' }
   ];
 
   const PLATFORM_BUNDLES = {
@@ -149,6 +150,10 @@
       closingCta: '',
       channelGuardrails: ['Education / Explainer'],
       voiceStyle: '',
+      voicePace: '',
+      voiceEmotion: '',
+      voiceAccentNotes: '',
+      voiceDeliveryNotes: '',
       visualPresets: ['Dynamic B-roll + clean motion graphics'],
       visualVarietyPlan: '',
       brandingPreset: 'none',
@@ -309,7 +314,7 @@
   function isDraftFinished(targetState) {
     if (!targetState) return false;
     if (targetState.isFinished === true || Boolean(targetState.id)) return true;
-    return Array.isArray(targetState.confirmedSteps) && targetState.confirmedSteps.length >= 8;
+    return Array.isArray(targetState.confirmedSteps) && targetState.confirmedSteps.length >= 9;
   }
 
   function hasMeaningfulProgress(targetState) {
@@ -321,6 +326,11 @@
       || String(targetState.ugcAudience || '').trim()
       || String(targetState.ugcProblemMoment || '').trim()
       || String(targetState.ugcVisualNotes || '').trim()
+      || String(targetState.voiceStyle || '').trim()
+      || String(targetState.voicePace || '').trim()
+      || String(targetState.voiceEmotion || '').trim()
+      || String(targetState.voiceAccentNotes || '').trim()
+      || String(targetState.voiceDeliveryNotes || '').trim()
       || String(targetState.title || '').trim()
       || String(targetState.roughIdea || '').trim()
       || String(targetState.seriesName || '').trim()
@@ -388,14 +398,19 @@
     merged.ugcProblemMoment = String((raw && raw.ugcProblemMoment) || '');
     merged.ugcVisualSource = String((raw && raw.ugcVisualSource) || 'Product in hand');
     merged.ugcVisualNotes = String((raw && raw.ugcVisualNotes) || '');
+    merged.voiceStyle = String((raw && raw.voiceStyle) || '');
+    merged.voicePace = String((raw && raw.voicePace) || '');
+    merged.voiceEmotion = String((raw && raw.voiceEmotion) || '');
+    merged.voiceAccentNotes = String((raw && raw.voiceAccentNotes) || '');
+    merged.voiceDeliveryNotes = String((raw && raw.voiceDeliveryNotes) || '');
     merged.variationIndex = Number(raw && raw.variationIndex) || 0;
     merged.visitedSteps = Array.isArray(raw && raw.visitedSteps) && raw.visitedSteps.length
-      ? raw.visitedSteps.filter((n) => Number.isInteger(n) && n >= 1 && n <= 9)
+      ? raw.visitedSteps.filter((n) => Number.isInteger(n) && n >= 1 && n <= 10)
       : [1];
     if (Array.isArray(raw && raw.confirmedSteps)) {
-      merged.confirmedSteps = raw.confirmedSteps.filter((n) => Number.isInteger(n) && n >= 1 && n <= 8);
+      merged.confirmedSteps = raw.confirmedSteps.filter((n) => Number.isInteger(n) && n >= 1 && n <= 9);
     } else if (raw && raw.id) {
-      merged.confirmedSteps = [1, 2, 3, 4, 5, 6, 7, 8].filter((s) => stepHasContent(s, merged));
+      merged.confirmedSteps = [1, 2, 3, 4, 5, 6, 7, 8, 9].filter((s) => stepHasContent(s, merged));
     } else {
       merged.confirmedSteps = [];
     }
@@ -513,7 +528,8 @@
       'customPlatform', 'primaryAspectRatio', 'secondaryAspectRatio', 'customAspectRatio', 'platformFormattingNotes',
       'mainLength', 'shortLength', 'sceneCount', 'shotCount', 'pacingNotes',
       'customTopicPillar', 'roughIdea', 'customHookStyle', 'title', 'coreConcept', 'openingHook', 'outlineNotes', 'closingCta',
-      'voiceStyle', 'visualVarietyPlan', 'brandingMusicNotes',
+      'voiceStyle', 'voicePace', 'voiceEmotion', 'voiceAccentNotes', 'voiceDeliveryNotes',
+      'visualVarietyPlan', 'brandingMusicNotes',
       'disclosureNotes', 'customRules', 'flowNotes', 'reviewNotes'
     ];
     for (const key of scalarFields) {
@@ -548,6 +564,15 @@
     document.querySelectorAll('#voicePresetChips .preset-chip').forEach((btn) => {
       btn.classList.toggle('is-selected', btn.dataset.voice === state.voiceStyle);
     });
+    document.querySelectorAll('#voicePaceChips .preset-chip').forEach((btn) => {
+      btn.classList.toggle('is-selected', btn.dataset.voicePace === state.voicePace);
+    });
+    document.querySelectorAll('#voiceEmotionChips .preset-chip').forEach((btn) => {
+      btn.classList.toggle('is-selected', btn.dataset.voiceEmotion === state.voiceEmotion);
+    });
+    document.querySelectorAll('#voiceAccentChips .preset-chip').forEach((btn) => {
+      btn.classList.toggle('is-selected', btn.dataset.voiceAccent === state.voiceAccentNotes);
+    });
     document.querySelectorAll('#ugcProductPresetChips .preset-chip').forEach((btn) => {
       btn.classList.toggle('is-selected', btn.dataset.ugcProduct === state.ugcProduct);
     });
@@ -561,6 +586,7 @@
     syncToggleChipsFromTextarea('continuityPresetChips', 'continuityNotes');
     syncToggleChipsFromTextarea('formatPresetChips', 'platformFormattingNotes');
     syncToggleChipsFromTextarea('pacingPresetChips', 'pacingNotes');
+    syncToggleChipsFromTextarea('voiceDeliveryCueChips', 'voiceDeliveryNotes');
     syncToggleChipsFromTextarea('flowPresetChips', 'flowNotes');
 
     const complianceBox = document.getElementById('compliancePresetChips');
@@ -595,7 +621,8 @@
       'customPlatform', 'primaryAspectRatio', 'secondaryAspectRatio', 'customAspectRatio', 'platformFormattingNotes',
       'mainLength', 'shortLength', 'sceneCount', 'shotCount', 'pacingNotes',
       'customTopicPillar', 'roughIdea', 'customHookStyle', 'title', 'coreConcept', 'openingHook', 'outlineNotes', 'closingCta',
-      'voiceStyle', 'visualVarietyPlan', 'brandingMusicNotes',
+      'voiceStyle', 'voicePace', 'voiceEmotion', 'voiceAccentNotes', 'voiceDeliveryNotes',
+      'visualVarietyPlan', 'brandingMusicNotes',
       'disclosureNotes', 'customRules', 'flowNotes', 'reviewNotes'
     ];
     for (const key of scalarFields) {
@@ -682,7 +709,7 @@
           }
           renderCastList();
           checkCastGuardrails();
-          handleStateChanged(false, 6);
+          handleStateChanged(false, 7);
         });
         castPresetBar.appendChild(btn);
       });
@@ -702,7 +729,7 @@
             state.locations.push({ ...preset.item });
           }
           renderLocationsList();
-          handleStateChanged(false, 7);
+          handleStateChanged(false, 8);
         });
         locationPresetBar.appendChild(btn);
       });
@@ -725,7 +752,19 @@
     state.openingHook = generated.openingHook;
     state.outlineNotes = generated.outlineNotes;
     state.closingCta = generated.closingCta;
-    state.voiceStyle = generated.voiceStyle;
+    state.voiceStyle = (incrementVariation || !String(state.voiceStyle || '').trim()) ? generated.voiceStyle : state.voiceStyle;
+    if (generated.voicePace && (incrementVariation || !String(state.voicePace || '').trim())) {
+      state.voicePace = generated.voicePace;
+    }
+    if (generated.voiceEmotion && (incrementVariation || !String(state.voiceEmotion || '').trim())) {
+      state.voiceEmotion = generated.voiceEmotion;
+    }
+    if (generated.voiceAccentNotes && (incrementVariation || !String(state.voiceAccentNotes || '').trim())) {
+      state.voiceAccentNotes = generated.voiceAccentNotes;
+    }
+    if (generated.voiceDeliveryNotes && (incrementVariation || !String(state.voiceDeliveryNotes || '').trim())) {
+      state.voiceDeliveryNotes = generated.voiceDeliveryNotes;
+    }
     state.visualPresets = generated.visualPresets;
     state.visualVarietyPlan = generated.visualVarietyPlan;
     state.disclosureNotes = generated.disclosureNotes;
@@ -772,7 +811,7 @@
           state.cast.splice(index, 1);
           renderCastList();
           checkCastGuardrails();
-          handleStateChanged(false, 6);
+          handleStateChanged(false, 7);
         });
         head.appendChild(removeBtn);
       }
@@ -782,13 +821,13 @@
       block.appendChild(makeTextField('Name or subject', item.name, 'e.g. Main Host, Detective Clara, or Product Macro', (val) => {
         state.cast[index].name = val;
         checkCastGuardrails();
-        handleStateChanged(false, 6);
+        handleStateChanged(false, 7);
       }));
 
       block.appendChild(makeTextAreaField('Short visual note', item.appearance, 'Brief description of look, style, or visual focus', 2, (val) => {
         state.cast[index].appearance = val;
         checkCastGuardrails();
-        handleStateChanged(false, 6);
+        handleStateChanged(false, 7);
       }));
 
       const adv = document.createElement('details');
@@ -801,7 +840,7 @@
       advBody.className = 'advanced-body';
       advBody.appendChild(makeTextField('Subject role or type', item.subjectType, 'e.g. Lead presenter, Dialogue partner, Diagrams', (val) => {
         state.cast[index].subjectType = val;
-        handleStateChanged(false, 6);
+        handleStateChanged(false, 7);
       }, 'castTypeSuggestions'));
 
       const gridBottom = document.createElement('div');
@@ -809,12 +848,12 @@
       gridBottom.appendChild(makeTextField('Wardrobe or framing', item.wardrobe, 'e.g. Casual solid top or tight close-up', (val) => {
         state.cast[index].wardrobe = val;
         checkCastGuardrails();
-        handleStateChanged(false, 6);
+        handleStateChanged(false, 7);
       }));
       gridBottom.appendChild(makeTextField('Voice or reference notes', item.voice, 'e.g. Conversational voice or reuse ep01 reference', (val) => {
         state.cast[index].voice = val;
         checkCastGuardrails();
-        handleStateChanged(false, 6);
+        handleStateChanged(false, 7);
       }));
       advBody.appendChild(gridBottom);
       adv.appendChild(advBody);
@@ -845,7 +884,7 @@
         removeBtn.addEventListener('click', () => {
           state.locations.splice(index, 1);
           renderLocationsList();
-          handleStateChanged(false, 7);
+          handleStateChanged(false, 8);
         });
         head.appendChild(removeBtn);
       }
@@ -854,12 +893,12 @@
 
       block.appendChild(makeTextField('Location name', loc.name, 'e.g. Sunlit Kitchen or Quiet Evening Street', (val) => {
         state.locations[index].name = val;
-        handleStateChanged(false, 7);
+        handleStateChanged(false, 8);
       }));
 
       block.appendChild(makeTextAreaField('Short setting note', loc.environment, 'Brief description of the room, outdoor spot, or backdrop.', 2, (val) => {
         state.locations[index].environment = val;
-        handleStateChanged(false, 7);
+        handleStateChanged(false, 8);
       }));
 
       const adv = document.createElement('details');
@@ -872,18 +911,18 @@
       advBody.className = 'advanced-body';
       advBody.appendChild(makeTextField('Lighting and time of day', loc.lighting, 'e.g. Soft window daylight or warm evening lamp', (val) => {
         state.locations[index].lighting = val;
-        handleStateChanged(false, 7);
+        handleStateChanged(false, 8);
       }));
 
       const gridBottom = document.createElement('div');
       gridBottom.className = 'two-col';
       gridBottom.appendChild(makeTextField('Color palette and key props', loc.paletteProps, 'e.g. Warm wood, mug, notebook', (val) => {
         state.locations[index].paletteProps = val;
-        handleStateChanged(false, 7);
+        handleStateChanged(false, 8);
       }));
       gridBottom.appendChild(makeTextField('Continuity lock notes', loc.continuityNotes, 'e.g. Keep prop placement consistent', (val) => {
         state.locations[index].continuityNotes = val;
-        handleStateChanged(false, 7);
+        handleStateChanged(false, 8);
       }));
       advBody.appendChild(gridBottom);
       adv.appendChild(advBody);
@@ -947,13 +986,13 @@
   }
 
   function markStepVisited(stepId) {
-    if (stepId < 1 || stepId > 9) return;
+    if (stepId < 1 || stepId > 10) return;
     if (!Array.isArray(state.visitedSteps)) state.visitedSteps = [1];
     if (!state.visitedSteps.includes(stepId)) state.visitedSteps.push(stepId);
   }
 
   function markStepConfirmed(stepId) {
-    if (stepId < 1 || stepId > 8) return;
+    if (stepId < 1 || stepId > 9) return;
     markStepVisited(stepId);
     if (!Array.isArray(state.confirmedSteps)) state.confirmedSteps = [];
     if (!state.confirmedSteps.includes(stepId)) state.confirmedSteps.push(stepId);
@@ -978,14 +1017,22 @@
       case 4:
         return Boolean(String(targetState.title || '').trim() && String(targetState.outlineNotes || '').trim());
       case 5:
-        return Boolean((Array.isArray(targetState.channelGuardrails) && targetState.channelGuardrails.length > 0) || String(targetState.customRules || '').trim() || String(targetState.voiceStyle || '').trim() || String(targetState.visualVarietyPlan || '').trim() || (Array.isArray(targetState.visualPresets) && targetState.visualPresets.length > 0));
+        return Boolean((Array.isArray(targetState.channelGuardrails) && targetState.channelGuardrails.length > 0) || String(targetState.customRules || '').trim() || String(targetState.visualVarietyPlan || '').trim() || (Array.isArray(targetState.visualPresets) && targetState.visualPresets.length > 0));
       case 6:
-        return Array.isArray(targetState.cast) && targetState.cast.some((c) => String((c && c.name) || '').trim() || String((c && c.appearance) || '').trim());
+        return Boolean(
+          String(targetState.voiceStyle || '').trim()
+          || String(targetState.voicePace || '').trim()
+          || String(targetState.voiceEmotion || '').trim()
+          || String(targetState.voiceAccentNotes || '').trim()
+          || String(targetState.voiceDeliveryNotes || '').trim()
+        );
       case 7:
-        return Array.isArray(targetState.locations) && targetState.locations.some((l) => String((l && l.name) || '').trim() || String((l && l.environment) || '').trim());
+        return Array.isArray(targetState.cast) && targetState.cast.some((c) => String((c && c.name) || '').trim() || String((c && c.appearance) || '').trim());
       case 8:
-        return Boolean(String(targetState.flowNotes || '').trim() || String(targetState.reviewNotes || '').trim());
+        return Array.isArray(targetState.locations) && targetState.locations.some((l) => String((l && l.name) || '').trim() || String((l && l.environment) || '').trim());
       case 9:
+        return Boolean(String(targetState.flowNotes || '').trim() || String(targetState.reviewNotes || '').trim());
+      case 10:
         return Boolean(String(targetState.title || '').trim() && ((Array.isArray(targetState.platforms) && targetState.platforms.length > 0) || Boolean(String(targetState.customPlatform || '').trim())));
       default:
         return false;
@@ -1033,7 +1080,7 @@
     let completedCount = 0;
 
     STEPS.forEach((step) => {
-      const done = step.id < 9 ? getStepCompletion(step.id) : false;
+      const done = step.id < 10 ? getStepCompletion(step.id) : false;
       if (done) completedCount += 1;
 
       const refs = stepNavButtons.get(step.id);
@@ -1042,7 +1089,7 @@
       refs.mark.hidden = !done;
     });
 
-    const pct = Math.round((completedCount / 8) * 100);
+    const pct = Math.round((completedCount / 9) * 100);
     completionLabel.textContent = `${pct}% ready`;
     if (viewMode === 'wizard') {
       progressLabel.textContent = `Step ${currentStep} of ${STEPS.length}`;
@@ -1068,7 +1115,8 @@
       { label: 'Concept & scene outline', ok: Boolean(state.outlineNotes.trim()) },
       { label: 'Cast or visual subjects', ok: state.cast.some((c) => String((c && c.name) || '').trim() || String((c && c.appearance) || '').trim()) },
       { label: 'Locations or settings', ok: state.locations.some((l) => String((l && l.name) || '').trim() || String((l && l.environment) || '').trim()) },
-      { label: 'Style & rules reviewed', ok: Boolean(state.voiceStyle.trim() || state.customRules.trim()) }
+      { label: 'Voice & delivery set', ok: Boolean(state.voiceStyle.trim() || state.voicePace.trim() || state.voiceEmotion.trim() || state.voiceDeliveryNotes.trim()) },
+      { label: 'Rules reviewed', ok: Boolean((Array.isArray(state.channelGuardrails) && state.channelGuardrails.length) || state.customRules.trim()) }
     ];
     if (isUgcMode()) {
       checks.splice(1, 0, {
@@ -1128,11 +1176,20 @@
         ]
       },
       {
+        heading: 'Voice & Delivery',
+        rows: [
+          ['Voice tone / vibe', state.voiceStyle || '(Not specified)'],
+          ['Pacing / delivery speed', state.voicePace || '(Not specified)'],
+          ['Emotional delivery', state.voiceEmotion || '(Not specified)'],
+          ['Vocal style / accent', state.voiceAccentNotes || '(Not specified)'],
+          ['Per-scene / voice-note instructions', state.voiceDeliveryNotes || '(None)']
+        ]
+      },
+      {
         heading: 'Style, Cast & Locations',
         rows: [
           ['Channel guardrails', (Array.isArray(state.channelGuardrails) && state.channelGuardrails.length ? state.channelGuardrails.join(', ') : 'None / Custom Only')],
           ['Custom channel rules', state.customRules || '(None)'],
-          ['Voice & tone', state.voiceStyle || '(Not specified)'],
           ['Cast & subjects', state.cast.map((c, i) => `${i + 1}. ${c.name || 'Unnamed'} - ${c.appearance || 'No details'}`).join('\n')],
           ['Locations', state.locations.map((l, i) => `${i + 1}. ${l.name || 'Unnamed'} - ${l.environment || 'No details'}`).join('\n')]
         ]
@@ -1211,7 +1268,7 @@
       wizardFooter.hidden = true;
     }
 
-    if (viewMode === 'all' || currentStep === 9) {
+    if (viewMode === 'all' || currentStep === 10) {
       renderReviewSection();
     }
     renderStepNav();
@@ -1227,7 +1284,7 @@
 
   function refreshDerivedUi() {
     renderStepNav();
-    if (viewMode === 'all' || currentStep === 9) {
+    if (viewMode === 'all' || currentStep === 10) {
       renderReviewSection();
     }
   }
@@ -1241,7 +1298,7 @@
         slugInput.value = state.packSlug;
       }
     }
-    if (interactedStep >= 1 && interactedStep <= 8 && stepHasContent(interactedStep)) {
+    if (interactedStep >= 1 && interactedStep <= 9 && stepHasContent(interactedStep)) {
       markStepConfirmed(interactedStep);
     }
     syncUgcUi();
@@ -1830,13 +1887,48 @@
     handleStateChanged(false, 5);
   });
 
+  // Event bindings: Step 6 Voice & delivery presets
   document.getElementById('voicePresetChips').addEventListener('click', (e) => {
     const btn = e.target.closest('.preset-chip');
     if (!btn) return;
     state.voiceStyle = btn.dataset.voice || '';
     document.getElementById('voiceStyle').value = state.voiceStyle;
     syncFormFromState();
-    handleStateChanged(false, 5);
+    handleStateChanged(false, 6);
+  });
+
+  document.getElementById('voicePaceChips').addEventListener('click', (e) => {
+    const btn = e.target.closest('.preset-chip');
+    if (!btn) return;
+    state.voicePace = btn.dataset.voicePace || '';
+    document.getElementById('voicePace').value = state.voicePace;
+    syncFormFromState();
+    handleStateChanged(false, 6);
+  });
+
+  document.getElementById('voiceEmotionChips').addEventListener('click', (e) => {
+    const btn = e.target.closest('.preset-chip');
+    if (!btn) return;
+    state.voiceEmotion = btn.dataset.voiceEmotion || '';
+    document.getElementById('voiceEmotion').value = state.voiceEmotion;
+    syncFormFromState();
+    handleStateChanged(false, 6);
+  });
+
+  document.getElementById('voiceAccentChips').addEventListener('click', (e) => {
+    const btn = e.target.closest('.preset-chip');
+    if (!btn) return;
+    state.voiceAccentNotes = btn.dataset.voiceAccent || '';
+    document.getElementById('voiceAccentNotes').value = state.voiceAccentNotes;
+    syncFormFromState();
+    handleStateChanged(false, 6);
+  });
+
+  document.getElementById('voiceDeliveryCueChips').addEventListener('change', (e) => {
+    const cb = e.target.closest('input[type="checkbox"]');
+    if (!cb) return;
+    toggleTextLine('voiceDeliveryNotes', cb.value, cb.checked);
+    handleStateChanged(false, 6);
   });
 
   document.getElementById('visualPresetChips').addEventListener('change', () => {
@@ -1868,7 +1960,7 @@
     handleStateChanged(false, 5);
   });
 
-  // Event bindings: Step 6 & 7 quick custom subject/location creation
+  // Event bindings: Step 7 & 8 quick custom subject/location creation
   function addCustomCastFromInput() {
     const input = document.getElementById('customCastNameInput');
     const name = input.value.trim();
@@ -1884,7 +1976,7 @@
     input.value = '';
     renderCastList();
     checkCastGuardrails();
-    handleStateChanged(false, 6);
+    handleStateChanged(false, 7);
   }
 
   function addCustomLocationFromInput() {
@@ -1901,7 +1993,7 @@
     }
     input.value = '';
     renderLocationsList();
-    handleStateChanged(false, 7);
+    handleStateChanged(false, 8);
   }
 
   document.getElementById('addCustomCastBtn').addEventListener('click', addCustomCastFromInput);
@@ -1920,12 +2012,12 @@
     }
   });
 
-  // Event bindings: Step 8 Flow & QA presets
+  // Event bindings: Step 9 Flow & QA presets
   document.getElementById('flowPresetChips').addEventListener('change', (e) => {
     const cb = e.target.closest('input[type="checkbox"]');
     if (!cb) return;
     toggleTextLine('flowNotes', cb.value, cb.checked);
-    handleStateChanged(false, 8);
+    handleStateChanged(false, 9);
   });
 
   // Event bindings: Step 9 Regenerate button with undo
@@ -1995,6 +2087,7 @@
       || e.target.closest('#visualPresetChips')
       || e.target.closest('#brandingPresetGrid')
       || e.target.closest('#compliancePresetChips')
+      || e.target.closest('#voiceDeliveryCueChips')
       || e.target.closest('#flowPresetChips')
     ) {
       return;
@@ -2035,13 +2128,13 @@
   document.getElementById('addCastBtn').addEventListener('click', () => {
     state.cast.push(createEmptyCast());
     renderCastList();
-    handleStateChanged(false, 6);
+    handleStateChanged(false, 7);
   });
 
   document.getElementById('addLocationBtn').addEventListener('click', () => {
     state.locations.push(createEmptyLocation());
     renderLocationsList();
-    handleStateChanged(false, 7);
+    handleStateChanged(false, 8);
   });
 
   prevStepBtn.addEventListener('click', () => {

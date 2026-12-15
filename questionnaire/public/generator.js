@@ -692,6 +692,18 @@
       'Edit copies only inside work/ using word timings and full QA checks before export.'
     ].join('\n');
 
+    const voiceDeliveryNotes = allocations
+      .map((alloc, idx) => {
+        if (idx === 0) {
+          return `Scene ${alloc.sceneIndex}: Start candidly mid-thought with natural curiosity, then leave a ~0.5s beat after the hook.`;
+        }
+        if (idx === scenes - 1) {
+          return `Scene ${alloc.sceneIndex}: Ease into a grounded, low-pressure close at ~3 spoken words/sec with zero sales hype.`;
+        }
+        return `Scene ${alloc.sceneIndex}: Keep single-take voice-note flow (~3 spoken words/sec) synced directly to what is on screen.`;
+      })
+      .join('\n');
+
     return {
       title,
       packSlug: toSafeSlug(title),
@@ -699,7 +711,11 @@
       openingHook,
       outlineNotes,
       closingCta,
-      voiceStyle: 'Natural phone voice-note delivery (~3 spoken words/sec, candid tone, zero announcer polish)',
+      voiceStyle: 'Direct, natural phone-camera voice with everyday warmth and zero announcer polish',
+      voicePace: `Natural voice-note cadence (~3 spoken words/sec; ~${wordsPerShot} words per ${secPerShot}s shot)`,
+      voiceEmotion: 'Candid and unscripted, like talking to a friend',
+      voiceAccentNotes: 'Close-mic natural phone speech with everyday contractions and slight conversational pauses',
+      voiceDeliveryNotes,
       visualPresets,
       visualVarietyPlan: `Natural handheld phone framing and everyday window light; on screen: ${visualCue}.`,
       disclosureNotes: 'Enable YouTube altered/synthetic content and Meta AI info disclosures where realistic AI presenters or voices are used.',
@@ -820,6 +836,25 @@
     const platformFormattingNotes = `Formatting for ${platformsSummary}: keep subjects centered for 9:16 safe margins and captions readable.`;
     const pacingNotes = `Target ${state.mainLength || '2-3 min'} across ${scenes} scenes and ${totalShots} shots.`;
 
+    const voicePace = (state.topicPillar === 'Comedy / Skits')
+      ? 'Crisp, upbeat pacing (~2.8-3 spoken words/sec) with clean beat pauses'
+      : (state.topicPillar === 'Drama / Thriller / Mystery' || state.topicPillar === 'Storytelling / History'
+        ? 'Measured narrative pacing (~2-2.3 spoken words/sec) with breathing room'
+        : 'Natural conversational speed (~2.5 spoken words/sec)');
+    const voiceEmotion = (state.topicPillar === 'Comedy / Skits')
+      ? 'Lighthearted, deadpan, or playfully expressive'
+      : (state.topicPillar === 'Drama / Thriller / Mystery'
+        ? 'Grounded, observant, with quiet narrative tension'
+        : 'Warm, curious, and steady');
+    const voiceAccentNotes = 'Clear neutral diction with natural everyday phrasing';
+    const voiceDeliveryNotes = allocations
+      .map((alloc, idx) => {
+        if (idx === 0) return `Scene ${alloc.sceneIndex}: Deliver opening hook cleanly in the first 3-5 seconds with clear articulation.`;
+        if (idx === scenes - 1) return `Scene ${alloc.sceneIndex}: Slow slightly on the final takeaway so closing thought lands cleanly.`;
+        return `Scene ${alloc.sceneIndex}: Maintain steady conversational flow across cuts.`;
+      })
+      .join('\n');
+
     return {
       title,
       packSlug: toSafeSlug(title),
@@ -828,6 +863,10 @@
       outlineNotes,
       closingCta,
       voiceStyle,
+      voicePace,
+      voiceEmotion,
+      voiceAccentNotes,
+      voiceDeliveryNotes,
       visualPresets,
       visualVarietyPlan,
       disclosureNotes,

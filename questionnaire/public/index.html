@@ -90,7 +90,7 @@
 
       <div class="progress-block">
         <div class="progress-meta num">
-          <span id="progressLabel">Step 1 of 9</span>
+          <span id="progressLabel">Step 1 of 10</span>
           <span id="completionLabel">0% ready</span>
         </div>
         <div class="progress-track" aria-hidden="true">
@@ -655,8 +655,8 @@
         <!-- Step 5 -->
         <article class="step-panel" data-step="5">
           <div class="panel-head">
-            <h2>5. Style, voice, and rules</h2>
-            <p class="panel-desc">Pick channel guardrails (or None / Custom Only), add your own custom rules, and choose a voice tone.</p>
+            <h2>5. Style and rules</h2>
+            <p class="panel-desc">Pick channel guardrails (or None / Custom Only) and add your own custom rules.</p>
           </div>
 
           <div class="field-group">
@@ -710,22 +710,6 @@
           <div class="field-group">
             <label class="field-label" for="customRules">Custom Channel Rules</label>
             <textarea id="customRules" name="customRules" rows="2" placeholder="Type, edit, or paste any rules for your channel or brand."></textarea>
-          </div>
-
-          <div class="field-group">
-            <label class="field-label">Voice &amp; tone</label>
-            <div class="chip-group" id="voicePresetChips">
-              <button type="button" class="preset-chip" data-voice="Clear, friendly narrator with natural conversational pacing">Friendly explainer</button>
-              <button type="button" class="preset-chip" data-voice="Low-key grounded dramatic voice paired with natural dialogue">Dramatic story</button>
-              <button type="button" class="preset-chip" data-voice="Crisp witty delivery with quick comedic timing">Witty comedy</button>
-              <button type="button" class="preset-chip" data-voice="Natural phone-camera creator voice, warm and direct">Natural UGC creator</button>
-              <button type="button" class="preset-chip" data-voice="No voiceover (visual storytelling, music, and sound effects only)">Visuals &amp; SFX only</button>
-            </div>
-          </div>
-
-          <div class="field-group">
-            <label class="field-label" for="voiceStyle">Custom voice note (optional)</label>
-            <input type="text" id="voiceStyle" name="voiceStyle" placeholder="Click a preset above or describe custom voice style">
           </div>
 
           <details class="advanced-details">
@@ -815,12 +799,91 @@
           </details>
         </article>
 
-        <!-- Step 6 -->
+        <!-- Step 6: Voice & Delivery -->
         <article class="step-panel" data-step="6">
+          <div class="panel-head">
+            <h2>6. Voice and delivery</h2>
+            <p class="panel-desc">Shape how dialogue or narration sounds across every scene—pick quick presets or write your own cues.</p>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label" for="voiceStyle">Voice tone / vibe</label>
+            <div class="chip-group ugc-chip-row" id="voicePresetChips">
+              <button type="button" class="preset-chip" data-voice="Clear, friendly tone with natural conversational flow">Friendly &amp; conversational</button>
+              <button type="button" class="preset-chip" data-voice="Warm, grounded storyteller with measured pauses">Calm storyteller</button>
+              <button type="button" class="preset-chip" data-voice="Direct, natural phone-camera voice with everyday warmth">Candid creator</button>
+              <button type="button" class="preset-chip" data-voice="Crisp, witty delivery with quick comedic timing">Crisp &amp; witty</button>
+              <button type="button" class="preset-chip" data-voice="No voiceover (visuals, room tone, and sound effects only)">Visuals &amp; SFX only</button>
+            </div>
+            <input type="text" id="voiceStyle" name="voiceStyle" placeholder="Click a preset above or describe your own voice tone and vibe">
+          </div>
+
+          <div class="field-group">
+            <label class="field-label" for="voicePace">Pacing / delivery speed or words-per-second target</label>
+            <div class="chip-group ugc-chip-row" id="voicePaceChips">
+              <button type="button" class="preset-chip" data-voice-pace="Relaxed spoken pace (~2 words/sec) with breathing room">Relaxed (~2 words/sec)</button>
+              <button type="button" class="preset-chip" data-voice-pace="Natural conversational speed (~2.5 words/sec)">Conversational (~2.5 words/sec)</button>
+              <button type="button" class="preset-chip" data-voice-pace="Natural voice-note cadence (~3 spoken words/sec)">Voice-note (~3 words/sec)</button>
+              <button type="button" class="preset-chip" data-voice-pace="Snappy short-form speed (~3.5 words/sec) with tight pauses">Snappy (~3.5 words/sec)</button>
+            </div>
+            <input type="text" id="voicePace" name="voicePace" placeholder="Click a preset above or set a custom speed / words-per-second target">
+          </div>
+
+          <div class="two-col">
+            <div class="field-group">
+              <label class="field-label" for="voiceEmotion">Emotional delivery</label>
+              <div class="chip-group ugc-chip-row" id="voiceEmotionChips">
+                <button type="button" class="preset-chip" data-voice-emotion="Warm, reassuring, and steady">Warm &amp; steady</button>
+                <button type="button" class="preset-chip" data-voice-emotion="Curious, observant, and genuinely engaged">Curious &amp; engaged</button>
+                <button type="button" class="preset-chip" data-voice-emotion="Candid and unscripted, like talking to a friend">Candid &amp; real</button>
+                <button type="button" class="preset-chip" data-voice-emotion="Calm, sincere, and grounded">Sincere &amp; calm</button>
+                <button type="button" class="preset-chip" data-voice-emotion="Lighthearted, upbeat, and playfully direct">Light &amp; upbeat</button>
+              </div>
+              <input type="text" id="voiceEmotion" name="voiceEmotion" placeholder="Click a preset or describe the emotional tone">
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="voiceAccentNotes">Vocal style / accent notes</label>
+              <div class="chip-group ugc-chip-row" id="voiceAccentChips">
+                <button type="button" class="preset-chip" data-voice-accent="Clear neutral diction with everyday phrasing">Clear neutral diction</button>
+                <button type="button" class="preset-chip" data-voice-accent="Close-mic intimacy with soft natural breathing and no announcer boom">Close-mic natural</button>
+                <button type="button" class="preset-chip" data-voice-accent="Crisp studio-clean articulation">Crisp articulation</button>
+                <button type="button" class="preset-chip" data-voice-accent="Casual everyday contractions and natural mid-thought pauses">Everyday casual</button>
+              </div>
+              <input type="text" id="voiceAccentNotes" name="voiceAccentNotes" placeholder="Accent, diction, mic proximity, or vocal texture notes">
+            </div>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label" for="voiceDeliveryNotes">Per-scene / voice-note delivery instructions</label>
+            <div class="chip-group ugc-chip-row" id="voiceDeliveryCueChips">
+              <label class="toggle-chip">
+                <input type="checkbox" value="Leave a brief ~0.5s beat right after the opening hook line.">
+                <span>0.5s beat after hook</span>
+              </label>
+              <label class="toggle-chip">
+                <input type="checkbox" value="Keep spoken pacing consistent across every scene transition.">
+                <span>Even pacing across scenes</span>
+              </label>
+              <label class="toggle-chip">
+                <input type="checkbox" value="Deliver lines with natural single-take voice-note flow rather than announcer polish.">
+                <span>Single-take voice-note feel</span>
+              </label>
+              <label class="toggle-chip">
+                <input type="checkbox" value="Keep key names and steps articulated clearly without exaggerated emphasis.">
+                <span>Clear hype-free emphasis</span>
+              </label>
+            </div>
+            <textarea id="voiceDeliveryNotes" name="voiceDeliveryNotes" rows="3" placeholder="Optional per-scene or voice-note cues (e.g. Scene 1: softer curiosity; Scene 2: brisk walkthrough; pronunciation reminders)"></textarea>
+          </div>
+        </article>
+
+        <!-- Step 7 -->
+        <article class="step-panel" data-step="7">
           <div class="panel-head">
             <div class="panel-head-row">
               <div>
-                <h2>6. Cast and visual subjects</h2>
+                <h2>7. Cast and visual subjects</h2>
                 <p class="panel-desc">Keep it simple with 1-2 main subjects, or add another anytime.</p>
               </div>
               <button type="button" class="btn-secondary" id="addCastBtn">+ Add another</button>
@@ -852,12 +915,12 @@
           <div class="repeater-list" id="castList"></div>
         </article>
 
-        <!-- Step 7 -->
-        <article class="step-panel" data-step="7">
+        <!-- Step 8 -->
+        <article class="step-panel" data-step="8">
           <div class="panel-head">
             <div class="panel-head-row">
               <div>
-                <h2>7. Locations and settings</h2>
+                <h2>8. Locations and settings</h2>
                 <p class="panel-desc">Pick 1-2 main settings for your scenes, or add your own.</p>
               </div>
               <button type="button" class="btn-secondary" id="addLocationBtn">+ Add another</button>
@@ -880,10 +943,10 @@
           <div class="repeater-list" id="locationsList"></div>
         </article>
 
-        <!-- Step 8 -->
-        <article class="step-panel" data-step="8">
+        <!-- Step 9 -->
+        <article class="step-panel" data-step="9">
           <div class="panel-head">
-            <h2>8. Workflow and notes</h2>
+            <h2>9. Workflow and notes</h2>
             <p class="panel-desc">Confirm production and safety rules and add any final notes for filming, AI tools, or editing.</p>
           </div>
 
@@ -925,11 +988,11 @@
           </details>
         </article>
 
-        <!-- Step 9 -->
-        <article class="step-panel" data-step="9">
+        <!-- Step 10 -->
+        <article class="step-panel" data-step="10">
           <div class="panel-head">
-            <h2>9. Review and export PDF</h2>
-            <p class="panel-desc">Check your summary, regenerate for another variation if needed, and download your PDF.</p>
+            <h2>10. Review and export</h2>
+            <p class="panel-desc">Check your summary, regenerate for another variation if needed, and download your PDF, Pack (.zip), or JSON.</p>
           </div>
 
           <div class="handoff-box" id="handoffBox">
@@ -966,7 +1029,7 @@
 
         <div class="wizard-footer" id="wizardFooter">
           <button type="button" class="btn-secondary" id="prevStepBtn">Previous step</button>
-          <span class="step-counter num" id="footerStepCounter">Step 1 of 9</span>
+          <span class="step-counter num" id="footerStepCounter">Step 1 of 10</span>
           <button type="button" class="btn-primary" id="nextStepBtn">Next step</button>
         </div>
       </form>

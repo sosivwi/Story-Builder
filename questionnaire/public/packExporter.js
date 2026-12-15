@@ -211,6 +211,33 @@
       .map((l) => l.trim())
       .filter(Boolean);
 
+    const deliveryLines = String(data.voiceDeliveryNotes || '')
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean);
+
+    const voiceToneText = String(data.voiceStyle || '').trim();
+    const voicePaceText = String(data.voicePace || '').trim();
+    const voiceEmotionText = String(data.voiceEmotion || '').trim();
+    const voiceAccentText = String(data.voiceAccentNotes || '').trim();
+    const voiceSummaryParts = [
+      voiceToneText ? `Tone: ${voiceToneText}` : null,
+      voicePaceText ? `Speed: ${voicePaceText}` : null,
+      voiceEmotionText ? `Emotion: ${voiceEmotionText}` : null,
+      voiceAccentText ? `Vocal: ${voiceAccentText}` : null
+    ].filter(Boolean);
+    const globalDeliverySummary = voiceSummaryParts.length
+      ? voiceSummaryParts.join(' | ')
+      : 'Natural conversational delivery';
+
+    function resolveSceneDeliveryCue(sceneIdx) {
+      const prefixRe = new RegExp(`^Scene\\s*0?${sceneIdx}\\b[:\\-\\s]*(.+)$`, 'i');
+      const matched = deliveryLines.find((line) => prefixRe.test(line));
+      if (matched) return matched;
+      if (deliveryLines.length) return deliveryLines.join(' ');
+      return globalDeliverySummary;
+    }
+
     const files = [];
     const prefix = `${folderSlug}-pack`;
 
@@ -225,6 +252,14 @@
       `- **Target Length & Scope**: ${data.mainLength || 'Unset'} (${scenes} scenes, ${shots} shots)`,
       `- **Channel Guardrails**: ${guardrails}`,
       data.customRules ? `- **Custom Rules**: ${data.customRules}` : null,
+      '',
+      '## Voice & Delivery',
+      '',
+      `- **Voice Tone / Vibe**: ${voiceToneText || '(Not specified)'}`,
+      `- **Pacing / Delivery Speed**: ${voicePaceText || '(Not specified)'}`,
+      `- **Emotional Delivery**: ${voiceEmotionText || '(Not specified)'}`,
+      `- **Vocal Style / Accent Notes**: ${voiceAccentText || '(Not specified)'}`,
+      `- **Per-Scene / Voice-Note Instructions**:\n${deliveryLines.length ? deliveryLines.map((l) => `  - ${l}`).join('\n') : '  - (None specified)'}`,
       '',
       '## Concept & Hook',
       '',
@@ -260,6 +295,12 @@
     // 2. 00-cast.md
     const castLines = [
       `# Cast & Visual Subjects — ${title}`,
+      '',
+      '## Global Voice & Delivery Baseline',
+      `- **Tone / Vibe**: ${voiceToneText || '(Not specified)'}`,
+      `- **Speed / WPS Target**: ${voicePaceText || '(Not specified)'}`,
+      `- **Emotional Delivery**: ${voiceEmotionText || '(Not specified)'}`,
+      `- **Vocal Style / Accent Notes**: ${voiceAccentText || '(Not specified)'}`,
       ''
     ];
     castList.forEach((c, idx) => {
@@ -291,13 +332,14 @@
 
     // 4. Scenes + shots.csv + 03-flow-agent.md
     const csvRows = [
-      ['shot_id', 'scene', 'clip_name', 'platforms', 'aspect_ratio', 'est_duration_sec', 'cast_refs', 'location_ref', 'spoken_line', 'visual_summary', 'safe_margin_notes', 'status'].join(',')
+      ['shot_id', 'scene', 'clip_name', 'platforms', 'aspect_ratio', 'est_duration_sec', 'cast_refs', 'location_ref', 'spoken_line', 'voice_delivery', 'visual_summary', 'safe_margin_notes', 'status'].join(',')
     ];
     const flowPromptBlocks = [
       `# Video Generation Prompt Sheet (Optional) — ${title}`,
       '',
       `- **Target Platforms**: ${platformText}`,
       `- **Aspect Ratio**: ${ratioText}`,
+      `- **Voice & Delivery Baseline**: ${globalDeliverySummary}`,
       data.flowNotes ? `- **Generation Notes**:\n${data.flowNotes.split('\n').map((l) => `  - ${l}`).join('\n')}` : '',
       ''
     ];
@@ -305,6 +347,7 @@
     allocs.forEach((alloc, idx) => {
       const sceneTag = String(alloc.sceneIndex).padStart(2, '0');
       const sceneGoal = outlineLines[idx] || `Scene ${alloc.sceneIndex} beats`;
+      const sceneDelivery = resolveSceneDeliveryCue(alloc.sceneIndex);
       const sceneLoc = locationsList[idx % locationsList.length];
       const locRef = `LOC_${String((idx % locationsList.length) + 1).padStart(2, '0')}`;
       const sceneDur = alloc.count * secPerShot;
@@ -317,6 +360,8 @@
         `- **Location**: ${locRef} (${sceneLoc.name || 'Main Location'})`,
         `- **Estimated Duration**: ~${sceneDur}s (${alloc.count} shots)${isUgc ? ` | ~${wordBudget} spoken words (~3 words/sec)` : ''}`,
         `- **Platforms / Aspect**: ${platformText} (${ratioText})`,
+        `- **Voice & Delivery**: ${globalDeliverySummary}`,
+        `- **Scene Delivery Cue**: ${sceneDelivery}`,
         '',
         '## Shots',
         ''
@@ -339,17 +384,22 @@
           : (isUgc
             ? `[Spoken voice-note beat ~${secPerShot * 3} words: stay strictly on supplied facts]`
             : `[Action / voiceover beat for ${shotId}]`);
+        const shotDelivery = [globalDeliverySummary, sceneDelivery !== globalDeliverySummary ? sceneDelivery : null]
+          .filter(Boolean)
+          .join(' — ');
         const safeMarginNote = 'Keep eyes, product, and captions inside 9:16 center safe area.';
 
         sceneMd.push(`### ${shotId} (${clipName})`);
         sceneMd.push(`- **Cast / Subject**: ${castRef} (${castObj.name || 'Subject'})`);
         sceneMd.push(`- **Visual Action**: ${visualBase}`);
         sceneMd.push(`- **Audio / Spoken Beat**: ${spokenPlaceholder}`);
+        sceneMd.push(`- **Delivery Cue**: ${shotDelivery}`);
         sceneMd.push('');
 
         flowPromptBlocks.push(`### ${clipName} (${shotId})`);
         flowPromptBlocks.push(`- **Aspect Ratio**: ${ratioText}`);
         flowPromptBlocks.push(`- **References**: ${castRef}, ${locRef}`);
+        flowPromptBlocks.push(`- **Voice & Delivery**: ${shotDelivery}`);
         flowPromptBlocks.push(`- **Prompt**: ${visualBase} ${safeMarginNote}`);
         flowPromptBlocks.push('');
 
@@ -363,6 +413,7 @@
           castRef,
           locRef,
           spokenPlaceholder,
+          shotDelivery,
           visualBase,
           safeMarginNote,
           'planned'
@@ -381,6 +432,7 @@
       '',
       `- **Source Clips**: Store raw recordings or generated clips in \`clips/\` and keep originals untouched.`,
       `- **Working Edits**: Edit trimmed copies inside \`work/\` using matched video and audio durations.`,
+      `- **Voice & Delivery QA**: Verify tone, speed, emotional arc, and clean word-timing trims (${globalDeliverySummary}${deliveryLines.length ? ` | Cues: ${deliveryLines.join(' ')}` : ''}).`,
       `- **Branding & Music**: ${data.brandingMusicNotes || 'Omit music, watermark, and end card unless supplied.'}`,
       `- **Formatting & Captions**: ${data.platformFormattingNotes || 'Verify center safe margins for vertical feeds and legible captions.'}`,
       `- **Export Targets**: \`final/\` outputs formatted for ${platformText} (${ratioText}).`,

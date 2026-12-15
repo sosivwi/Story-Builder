@@ -296,7 +296,7 @@
         ]
       },
       {
-        title: '5. Style, Voice, Guardrails & Post-Production Rules',
+        title: '5. Style, Guardrails & Post-Production Rules',
         items: [
           {
             q: 'Channel / Content Guardrail Presets',
@@ -305,7 +305,6 @@
               : (data.wellnessGuardrails === true ? 'Health & Wellness' : 'None / Custom Only')
           },
           { q: 'Custom Channel Rules', a: formatTextValue(data.customRules) },
-          { q: 'Voice / Narration Style', a: formatTextValue(data.voiceStyle) },
           { q: 'Selected Visual Style Presets', a: formatTextValue(data.visualPresets, '(None selected)') },
           { q: 'Visual Variety & Graphic Elements Plan', a: formatTextValue(data.visualVarietyPlan) },
           { q: 'Music, Watermark & End Card Request', a: formatTextValue(data.brandingMusicNotes, 'None requested (omit unrequested music/watermark/end card)') },
@@ -313,19 +312,29 @@
         ]
       },
       {
-        title: '6. Cast & Visual Subjects',
+        title: '6. Voice & Delivery',
+        items: [
+          { q: 'Voice Tone / Vibe', a: formatTextValue(data.voiceStyle) },
+          { q: 'Pacing / Delivery Speed or Words/Sec Target', a: formatTextValue(data.voicePace) },
+          { q: 'Emotional Delivery', a: formatTextValue(data.voiceEmotion) },
+          { q: 'Vocal Style / Accent Notes', a: formatTextValue(data.voiceAccentNotes) },
+          { q: 'Per-Scene / Voice-Note Delivery Instructions', a: formatTextValue(data.voiceDeliveryNotes) }
+        ]
+      },
+      {
+        title: '7. Cast & Visual Subjects',
         items: [
           { q: 'Cast, Presenters & Visual Subjects', a: castText }
         ]
       },
       {
-        title: '7. Locations & Settings',
+        title: '8. Locations & Settings',
         items: [
           { q: 'Locations, Lighting & Set Details', a: locationsText }
         ]
       },
       {
-        title: '8. Production Notes & Optional Handoff',
+        title: '9. Production Notes & Optional Handoff',
         items: [
           { q: 'Flow Credit / Reference Notes', a: formatTextValue(data.flowNotes) },
           { q: 'Additional Pack / Revision Notes', a: formatTextValue(data.reviewNotes) },

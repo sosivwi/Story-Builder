@@ -4,9 +4,10 @@ When working inside this workspace, Antigravity orchestrates the full video prod
 
 ## Operating Constraints
 
-- Explain each step in one plain sentence before doing it.
+- Explain each step briefly before doing it.
+- **Pack-First Rule**: Always pull all product, topic, cast, script, shot, and **Voice & Delivery** details directly from the attached or unpacked Story Builder pack (PDF, JSON, or `.zip` / workspace files) first—never ask for details already inside the pack or invent missing claims. Unpack, organize, and draft/update pack files automatically.
 - Keep permissions on **Default** or **Auto** (never turn on **Turbo** mode).
-- Ask the user before doing anything that costs money (credits, paid renders, paid APIs, or plan upgrades).
+- Pause for explicit approval before anything that costs money (paid credits, paid renders, paid APIs, or upgrades) or pushes live changes.
 - Never alter, rename, overwrite, or delete any original files inside `clips/`.
 
 ## Automatic Pipeline Routing
