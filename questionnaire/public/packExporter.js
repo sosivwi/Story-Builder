@@ -1,0 +1,414 @@
+(function (root, factory) {
+  'use strict';
+  if (typeof module === 'object' && module.exports) {
+    module.exports = factory();
+  } else {
+    root.StoryBuilderPackExporter = factory();
+  }
+}(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  'use strict';
+
+  // Standard IEEE 802.3 CRC-32 lookup table for pure-JS ZIP archive creation
+  const CRC_TABLE = (() => {
+    const table = new Uint32Array(256);
+    for (let i = 0; i < 256; i += 1) {
+      let c = i;
+      for (let k = 0; k < 8; k += 1) {
+        c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+      }
+      table[i] = c >>> 0;
+    }
+    return table;
+  })();
+
+  function crc32(bytes) {
+    let crc = 0xffffffff;
+    for (let i = 0; i < bytes.length; i += 1) {
+      crc = CRC_TABLE[(crc ^ bytes[i]) & 0xff] ^ (crc >>> 8);
+    }
+    return (crc ^ 0xffffffff) >>> 0;
+  }
+
+  function encodeUtf8(str) {
+    if (typeof TextEncoder !== 'undefined') {
+      return new TextEncoder().encode(String(str));
+    }
+    if (typeof Buffer !== 'undefined') {
+      return new Uint8Array(Buffer.from(String(str), 'utf8'));
+    }
+    const clean = String(str);
+    const out = new Uint8Array(clean.length);
+    for (let i = 0; i < clean.length; i += 1) {
+      out[i] = clean.charCodeAt(i) & 0xff;
+    }
+    return out;
+  }
+
+  function getDosDateTime(date = new Date()) {
+    const year = Math.max(1980, date.getFullYear());
+    const dosDate = ((year - 1980) << 9) | ((date.getMonth() + 1) << 5) | date.getDate();
+    const dosTime = (date.getHours() << 11) | (date.getMinutes() << 5) | (date.getSeconds() >> 1);
+    return { dosDate, dosTime };
+  }
+
+  function createZipBytes(files) {
+    const { dosDate, dosTime } = getDosDateTime();
+    const localChunks = [];
+    const centralChunks = [];
+    let localOffset = 0;
+    let centralSize = 0;
+
+    for (const entry of files) {
+      const nameBytes = encodeUtf8(entry.path.replace(/^\/+/, ''));
+      const dataBytes = entry.content instanceof Uint8Array ? entry.content : encodeUtf8(entry.content || '');
+      const checksum = crc32(dataBytes);
+
+      const localHeader = new Uint8Array(30 + nameBytes.length);
+      const lv = new DataView(localHeader.buffer);
+      lv.setUint32(0, 0x04034b50, true); // Local file header signature
+      lv.setUint16(4, 20, true); // Version needed
+      lv.setUint16(6, 0x0800, true); // UTF-8 filename flag
+      lv.setUint16(8, 0, true); // Compression method 0 (store)
+      lv.setUint16(10, dosTime, true);
+      lv.setUint16(12, dosDate, true);
+      lv.setUint32(14, checksum, true);
+      lv.setUint32(18, dataBytes.length, true);
+      lv.setUint32(22, dataBytes.length, true);
+      lv.setUint16(26, nameBytes.length, true);
+      lv.setUint16(28, 0, true);
+      localHeader.set(nameBytes, 30);
+
+      const centralHeader = new Uint8Array(46 + nameBytes.length);
+      const cv = new DataView(centralHeader.buffer);
+      cv.setUint32(0, 0x02014b50, true); // Central directory signature
+      cv.setUint16(4, 20, true);
+      cv.setUint16(6, 20, true);
+      cv.setUint16(8, 0x0800, true);
+      cv.setUint16(10, 0, true);
+      cv.setUint16(12, dosTime, true);
+      cv.setUint16(14, dosDate, true);
+      cv.setUint32(16, checksum, true);
+      cv.setUint32(20, dataBytes.length, true);
+      cv.setUint32(24, dataBytes.length, true);
+      cv.setUint16(28, nameBytes.length, true);
+      cv.setUint16(30, 0, true);
+      cv.setUint16(32, 0, true);
+      cv.setUint16(34, 0, true);
+      cv.setUint16(36, 0, true);
+      cv.setUint32(38, 0, true);
+      cv.setUint32(42, localOffset, true);
+      centralHeader.set(nameBytes, 46);
+
+      localChunks.push(localHeader, dataBytes);
+      localOffset += localHeader.length + dataBytes.length;
+      centralChunks.push(centralHeader);
+      centralSize += centralHeader.length;
+    }
+
+    const endRecord = new Uint8Array(22);
+    const ev = new DataView(endRecord.buffer);
+    ev.setUint32(0, 0x06054b50, true); // End of central directory signature
+    ev.setUint16(4, 0, true);
+    ev.setUint16(6, 0, true);
+    ev.setUint16(8, files.length, true);
+    ev.setUint16(10, files.length, true);
+    ev.setUint32(12, centralSize, true);
+    ev.setUint32(16, localOffset, true);
+    ev.setUint16(20, 0, true);
+
+    const totalLen = localOffset + centralSize + endRecord.length;
+    const out = new Uint8Array(totalLen);
+    let pos = 0;
+    for (const c of localChunks) {
+      out.set(c, pos);
+      pos += c.length;
+    }
+    for (const c of centralChunks) {
+      out.set(c, pos);
+      pos += c.length;
+    }
+    out.set(endRecord, pos);
+    return out;
+  }
+
+  function safeSlug(input, fallback = 'video-pack') {
+    const slug = String(input || '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 48);
+    return slug || fallback;
+  }
+
+  function csvCell(value) {
+    const str = String(value === null || value === undefined ? '' : value).replace(/\r?\n/g, ' ');
+    if (/[",]/.test(str)) {
+      return `"${str.replace(/"/g, '""')}"`;
+    }
+    return str;
+  }
+
+  function computeAllocations(sceneCount, shotCount) {
+    const scenes = Math.max(1, Math.min(20, Number(sceneCount) || 4));
+    const shots = Math.max(scenes, Math.min(120, Number(shotCount) || scenes * 3));
+    const base = Math.floor(shots / scenes);
+    const rem = shots % scenes;
+    const allocs = [];
+    let cursor = 1;
+    for (let i = 0; i < scenes; i += 1) {
+      const count = base + (i < rem ? 1 : 0);
+      allocs.push({ sceneIndex: i + 1, count, start: cursor, end: cursor + count - 1 });
+      cursor += count;
+    }
+    return { scenes, shots, allocs };
+  }
+
+  function approxSeconds(mainLengthText, scenes, shots) {
+    const raw = String(mainLengthText || '').toLowerCase();
+    const secMatch = raw.match(/(\d+(?:\.\d+)?)\s*(?:-\s*(\d+(?:\.\d+)?))?\s*sec/);
+    if (secMatch) {
+      const a = Number(secMatch[1]);
+      const b = secMatch[2] ? Number(secMatch[2]) : a;
+      return Math.max(12, Math.round((a + b) / 2));
+    }
+    const minMatch = raw.match(/(\d+(?:\.\d+)?)\s*(?:-\s*(\d+(?:\.\d+)?))?\s*min/);
+    if (minMatch) {
+      const a = Number(minMatch[1]);
+      const b = minMatch[2] ? Number(minMatch[2]) : a;
+      return Math.max(20, Math.round(((a + b) / 2) * 60));
+    }
+    return Math.max(15, shots * 5);
+  }
+
+  function buildPackFiles(state) {
+    const data = state || {};
+    const folderSlug = safeSlug(data.packSlug || data.title || 'video-pack');
+    const title = String(data.title || '').trim() || 'Untitled Video Project Pack';
+    const isUgc = data.projectType === 'AI UGC Ad Producer' || data.ugcMode === true;
+    const platforms = [
+      ...(Array.isArray(data.platforms) ? data.platforms : []),
+      ...(data.customPlatform && String(data.customPlatform).trim() ? [String(data.customPlatform).trim()] : [])
+    ];
+    const platformText = platforms.length ? platforms.join(', ') : 'YouTube, Instagram, Facebook';
+    const ratioText = [data.primaryAspectRatio, data.customAspectRatio].filter((v) => String(v || '').trim()).join(' | ') || '16:9 / 9:16';
+    const guardrails = Array.isArray(data.channelGuardrails) && data.channelGuardrails.length
+      ? data.channelGuardrails.join(', ')
+      : 'None / Custom Only';
+
+    const castList = Array.isArray(data.cast) && data.cast.length
+      ? data.cast
+      : [{ name: 'Lead Subject', subjectType: 'Presenter', appearance: 'Everyday framing', wardrobe: 'Casual', voice: 'Natural tone' }];
+    const locationsList = Array.isArray(data.locations) && data.locations.length
+      ? data.locations
+      : [{ name: 'Main Location', environment: 'Everyday setting', lighting: 'Natural light', paletteProps: 'Clean background', continuityNotes: 'Keep framing consistent' }];
+
+    const { scenes, shots, allocs } = computeAllocations(data.sceneCount, data.shotCount);
+    const totalSec = approxSeconds(data.mainLength, scenes, shots);
+    const secPerShot = Math.max(3, Math.round(totalSec / shots));
+
+    const outlineLines = String(data.outlineNotes || '')
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean);
+
+    const files = [];
+    const prefix = `${folderSlug}-pack`;
+
+    // 1. README.md
+    const readmeParts = [
+      `# ${title}`,
+      '',
+      `- **Project Type**: ${data.projectType || 'Standalone video'}${data.customProjectType ? ` (${data.customProjectType})` : ''}`,
+      data.seriesName ? `- **Series**: ${data.seriesName}${data.episodeLabel ? ` — ${data.episodeLabel}` : ''}` : null,
+      `- **Target Platforms**: ${platformText}`,
+      `- **Aspect Ratios**: ${ratioText}${data.secondaryAspectRatio && data.secondaryAspectRatio !== 'None (Single ratio only)' ? ` (Secondary: ${data.secondaryAspectRatio})` : ''}`,
+      `- **Target Length & Scope**: ${data.mainLength || 'Unset'} (${scenes} scenes, ${shots} shots)`,
+      `- **Channel Guardrails**: ${guardrails}`,
+      data.customRules ? `- **Custom Rules**: ${data.customRules}` : null,
+      '',
+      '## Concept & Hook',
+      '',
+      data.coreConcept ? `- **Core Concept**: ${data.coreConcept}` : null,
+      data.openingHook ? `- **Opening Hook (First 3-5s)**: ${data.openingHook}` : null,
+      data.closingCta ? `- **Closing / CTA**: ${data.closingCta}` : null,
+      '',
+      isUgc ? '## AI UGC Ad Producer Brief\n' : null,
+      isUgc ? `- **1. Product & What It Does (Facts Only)**: ${data.ugcProduct || '(Not specified)'}` : null,
+      isUgc ? `- **2. Target Viewer**: ${data.ugcAudience || '(Not specified)'}` : null,
+      isUgc ? `- **3. Moment They Feel the Problem**: ${data.ugcProblemMoment || '(Not specified)'}` : null,
+      isUgc ? `- **4. On-Screen Visual Source**: ${[data.ugcVisualSource, data.ugcVisualNotes].filter(Boolean).join(' — ') || '(Not specified)'}` : null,
+      isUgc ? '- **UGC Pacing & Rules**: ~3 spoken words/sec voice-note style, strictly supplied facts only, zero invented stats/results/reviews, zero buzzwords (no "cinematic" or "8K").\n' : null,
+      '## Pack Files Included',
+      '',
+      '- `00-cast.md` — Cast & visual subject anchors',
+      '- `01-locations.md` — Locations, lighting, and prop continuity',
+      `- \`02-scene-01.md\` .. \`02-scene-${String(scenes).padStart(2, '0')}.md\` — Scene scripts and beat timing`,
+      '- `shots.csv` — Shot-by-shot table (`CLIP 001` ..)',
+      '- `03-flow-agent.md` — Optional AI video generation prompt sheet',
+      '- `04-antigravity.md` — Optional local assembly & QA checklist',
+      '- `questionnaire.json` — Re-importable project state',
+      '',
+      '## Use with Any Workflow (Plus Optional Antigravity / Google Flow)',
+      '',
+      '- Use the scene scripts and `shots.csv` directly to film with a phone/camera, record voiceover, or edit in any video editor.',
+      '- **Optional**: If you use Antigravity and Google Flow locally, extract this pack into your workspace folder and follow `03-flow-agent.md` and `04-antigravity.md`.',
+      '- Platform synthetic-media disclosure note: ' + (data.disclosureNotes || 'Disclose realistic AI visuals/voices where required by YouTube, Instagram, and Facebook.')
+    ].filter((line) => line !== null);
+
+    files.push({ path: `${prefix}/README.md`, content: readmeParts.join('\n') + '\n' });
+
+    // 2. 00-cast.md
+    const castLines = [
+      `# Cast & Visual Subjects — ${title}`,
+      ''
+    ];
+    castList.forEach((c, idx) => {
+      const id = `CAST_${String(idx + 1).padStart(2, '0')}`;
+      castLines.push(`## ${id}: ${c.name || `Subject ${idx + 1}`}`);
+      castLines.push(`- **Role / Type**: ${c.subjectType || 'General'}`);
+      castLines.push(`- **Appearance / Visuals**: ${c.appearance || 'Consistent natural framing'}`);
+      if (c.wardrobe) castLines.push(`- **Wardrobe / Framing**: ${c.wardrobe}`);
+      if (c.voice) castLines.push(`- **Voice / Delivery**: ${c.voice}`);
+      castLines.push('');
+    });
+    files.push({ path: `${prefix}/00-cast.md`, content: castLines.join('\n') });
+
+    // 3. 01-locations.md
+    const locLines = [
+      `# Locations & Settings — ${title}`,
+      ''
+    ];
+    locationsList.forEach((l, idx) => {
+      const id = `LOC_${String(idx + 1).padStart(2, '0')}`;
+      locLines.push(`## ${id}: ${l.name || `Location ${idx + 1}`}`);
+      locLines.push(`- **Setting**: ${l.environment || 'Everyday setting'}`);
+      if (l.lighting) locLines.push(`- **Lighting / Time**: ${l.lighting}`);
+      if (l.paletteProps) locLines.push(`- **Palette & Props**: ${l.paletteProps}`);
+      if (l.continuityNotes) locLines.push(`- **Continuity Lock**: ${l.continuityNotes}`);
+      locLines.push('');
+    });
+    files.push({ path: `${prefix}/01-locations.md`, content: locLines.join('\n') });
+
+    // 4. Scenes + shots.csv + 03-flow-agent.md
+    const csvRows = [
+      ['shot_id', 'scene', 'clip_name', 'platforms', 'aspect_ratio', 'est_duration_sec', 'cast_refs', 'location_ref', 'spoken_line', 'visual_summary', 'safe_margin_notes', 'status'].join(',')
+    ];
+    const flowPromptBlocks = [
+      `# Video Generation Prompt Sheet (Optional) — ${title}`,
+      '',
+      `- **Target Platforms**: ${platformText}`,
+      `- **Aspect Ratio**: ${ratioText}`,
+      data.flowNotes ? `- **Generation Notes**:\n${data.flowNotes.split('\n').map((l) => `  - ${l}`).join('\n')}` : '',
+      ''
+    ];
+
+    allocs.forEach((alloc, idx) => {
+      const sceneTag = String(alloc.sceneIndex).padStart(2, '0');
+      const sceneGoal = outlineLines[idx] || `Scene ${alloc.sceneIndex} beats`;
+      const sceneLoc = locationsList[idx % locationsList.length];
+      const locRef = `LOC_${String((idx % locationsList.length) + 1).padStart(2, '0')}`;
+      const sceneDur = alloc.count * secPerShot;
+      const wordBudget = sceneDur * 3;
+
+      const sceneMd = [
+        `# Scene ${sceneTag} — ${title}`,
+        '',
+        `- **Goal / Beat**: ${sceneGoal}`,
+        `- **Location**: ${locRef} (${sceneLoc.name || 'Main Location'})`,
+        `- **Estimated Duration**: ~${sceneDur}s (${alloc.count} shots)${isUgc ? ` | ~${wordBudget} spoken words (~3 words/sec)` : ''}`,
+        `- **Platforms / Aspect**: ${platformText} (${ratioText})`,
+        '',
+        '## Shots',
+        ''
+      ];
+
+      flowPromptBlocks.push(`## Scene ${sceneTag} (${sceneGoal})`);
+      flowPromptBlocks.push('');
+
+      for (let shotNum = alloc.start; shotNum <= alloc.end; shotNum += 1) {
+        const shotId = `S${sceneTag}-${String(shotNum).padStart(3, '0')}`;
+        const clipName = `CLIP ${String(shotNum).padStart(3, '0')}`;
+        const castIdx = (shotNum - 1) % castList.length;
+        const castObj = castList[castIdx];
+        const castRef = `CAST_${String(castIdx + 1).padStart(2, '0')}`;
+        const visualBase = isUgc
+          ? `Handheld phone framing in ${sceneLoc.name || 'everyday room'} featuring ${castObj.name || 'creator'} (${castObj.appearance || 'natural angle'}).`
+          : `${castObj.name || 'Subject'} in ${sceneLoc.name || 'setting'} (${sceneLoc.lighting || 'natural light'}). ${sceneGoal}`;
+        const spokenPlaceholder = idx === 0 && shotNum === alloc.start && data.openingHook
+          ? data.openingHook
+          : (isUgc
+            ? `[Spoken voice-note beat ~${secPerShot * 3} words: stay strictly on supplied facts]`
+            : `[Action / voiceover beat for ${shotId}]`);
+        const safeMarginNote = 'Keep eyes, product, and captions inside 9:16 center safe area.';
+
+        sceneMd.push(`### ${shotId} (${clipName})`);
+        sceneMd.push(`- **Cast / Subject**: ${castRef} (${castObj.name || 'Subject'})`);
+        sceneMd.push(`- **Visual Action**: ${visualBase}`);
+        sceneMd.push(`- **Audio / Spoken Beat**: ${spokenPlaceholder}`);
+        sceneMd.push('');
+
+        flowPromptBlocks.push(`### ${clipName} (${shotId})`);
+        flowPromptBlocks.push(`- **Aspect Ratio**: ${ratioText}`);
+        flowPromptBlocks.push(`- **References**: ${castRef}, ${locRef}`);
+        flowPromptBlocks.push(`- **Prompt**: ${visualBase} ${safeMarginNote}`);
+        flowPromptBlocks.push('');
+
+        csvRows.push([
+          shotId,
+          `Scene ${sceneTag}`,
+          clipName,
+          platformText,
+          ratioText,
+          secPerShot,
+          castRef,
+          locRef,
+          spokenPlaceholder,
+          visualBase,
+          safeMarginNote,
+          'planned'
+        ].map(csvCell).join(','));
+      }
+
+      files.push({ path: `${prefix}/02-scene-${sceneTag}.md`, content: sceneMd.join('\n') });
+    });
+
+    files.push({ path: `${prefix}/shots.csv`, content: csvRows.join('\n') + '\n' });
+    files.push({ path: `${prefix}/03-flow-agent.md`, content: flowPromptBlocks.join('\n') });
+
+    // 5. 04-antigravity.md
+    const assemblyMd = [
+      `# Assembly & QA Guide (Optional) — ${title}`,
+      '',
+      `- **Source Clips**: Store raw recordings or generated clips in \`clips/\` and keep originals untouched.`,
+      `- **Working Edits**: Edit trimmed copies inside \`work/\` using matched video and audio durations.`,
+      `- **Branding & Music**: ${data.brandingMusicNotes || 'Omit music, watermark, and end card unless supplied.'}`,
+      `- **Formatting & Captions**: ${data.platformFormattingNotes || 'Verify center safe margins for vertical feeds and legible captions.'}`,
+      `- **Export Targets**: \`final/\` outputs formatted for ${platformText} (${ratioText}).`,
+      data.reviewNotes ? `\n## Additional Notes\n\n${data.reviewNotes}\n` : ''
+    ].join('\n');
+    files.push({ path: `${prefix}/04-antigravity.md`, content: assemblyMd });
+
+    // 6. Portable questionnaire.json
+    const portableData = { ...data };
+    delete portableData.id;
+    files.push({ path: `${prefix}/questionnaire.json`, content: JSON.stringify(portableData, null, 2) + '\n' });
+
+    return { folderName: prefix, files };
+  }
+
+  function createPackZipBytes(state) {
+    const { folderName, files } = buildPackFiles(state);
+    return {
+      filename: `${folderName}.zip`,
+      folderName,
+      fileCount: files.length,
+      bytes: createZipBytes(files)
+    };
+  }
+
+  return {
+    createZipBytes,
+    buildPackFiles,
+    createPackZipBytes
+  };
+}));

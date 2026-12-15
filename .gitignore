@@ -1,0 +1,21 @@
+# Dependencies & build output
+node_modules/
+dist/
+questionnaire/dist/
+
+# Private saved questionnaires & logs
+questionnaire/saved/
+*.log
+
+# Local agent skills & platform config
+.agents/
+.vercel/
+.env
+.env.*
+
+# Local media, assembly & test packs
+clips/
+work/
+music/
+final/
+testing/

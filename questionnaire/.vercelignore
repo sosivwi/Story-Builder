@@ -1,0 +1,3 @@
+# Keep personal saved questionnaires and local Node server files private/excluded from Vercel uploads
+saved/
+*.log

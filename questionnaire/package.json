@@ -1,0 +1,11 @@
+{
+  "name": "story-builder-questionnaire",
+  "version": "1.0.0",
+  "description": "Standalone zero-cost video pack planning web app with PDF, Pack (.zip), and JSON exporters for Story Builder",
+  "private": true,
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "build": "node build.js"
+  }
+}

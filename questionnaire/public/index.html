@@ -1,0 +1,995 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Story Builder Pack Questionnaire</title>
+  <script>
+    (function () {
+      try {
+        var pref = localStorage.getItem('storyBuilder_theme_v1') || 'system';
+        if (pref !== 'light' && pref !== 'dark' && pref !== 'system') pref = 'system';
+        var resolved = pref === 'system'
+          ? (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+          : pref;
+        document.documentElement.dataset.themePref = pref;
+        document.documentElement.dataset.theme = resolved;
+        document.documentElement.style.colorScheme = resolved;
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand-group">
+        <a class="brand-mark" href="#top">Story Builder</a>
+        <span class="save-indicator" id="saveIndicator" aria-live="polite">Local draft ready</span>
+      </div>
+
+      <div class="topbar-controls">
+        <div class="topbar-modes">
+          <div class="segmented" role="radiogroup" aria-label="View layout">
+            <label class="segmented-option">
+              <input type="radio" name="viewMode" value="wizard" checked>
+              <span>Step-by-step</span>
+            </label>
+            <label class="segmented-option">
+              <input type="radio" name="viewMode" value="all">
+              <span>All sections</span>
+            </label>
+          </div>
+
+          <div class="segmented theme-segmented" role="radiogroup" aria-label="Color theme">
+            <label class="segmented-option" title="Light theme">
+              <input type="radio" name="themeMode" value="light">
+              <span>
+                <svg class="theme-icon" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                  <circle cx="8" cy="8" r="3"></circle>
+                  <path d="M8 1.5v1.5M8 13v1.5M1.5 8H3M13 8h1.5M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M12.6 3.4l-1.1 1.1M4.5 11.5l-1.1 1.1"></path>
+                </svg>
+                Light
+              </span>
+            </label>
+            <label class="segmented-option" title="Dark theme">
+              <input type="radio" name="themeMode" value="dark">
+              <span>
+                <svg class="theme-icon" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                  <path d="M13.2 9.8A5.5 5.5 0 0 1 6.2 2.8a5.5 5.5 0 1 0 7 7Z"></path>
+                </svg>
+                Dark
+              </span>
+            </label>
+            <label class="segmented-option" title="Match system appearance">
+              <input type="radio" name="themeMode" value="system" checked>
+              <span>System</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="topbar-actions">
+          <button type="button" class="btn-secondary" id="openSavedBtn">
+            Saved packs (<span id="savedCount" class="num">0</span>)
+          </button>
+          <button type="button" class="btn-secondary" id="saveLocalBtn">Save locally</button>
+          <button type="button" class="btn-primary" id="downloadPdfTopBtn">Download PDF</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="workspace" id="top">
+    <aside class="sidebar" aria-label="Questionnaire sections">
+      <div class="sidebar-header">
+        <h1 class="app-title">Pack planner</h1>
+        <p class="sidebar-summary">
+          Pick simple presets or type your own idea for YouTube, Instagram, and Facebook, then export a clean PDF.
+        </p>
+      </div>
+
+      <div class="progress-block">
+        <div class="progress-meta num">
+          <span id="progressLabel">Step 1 of 9</span>
+          <span id="completionLabel">0% ready</span>
+        </div>
+        <div class="progress-track" aria-hidden="true">
+          <div class="progress-fill" id="progressFill"></div>
+        </div>
+      </div>
+
+      <nav class="step-nav" id="stepNav" aria-label="Questionnaire steps"></nav>
+
+      <div class="sidebar-footer">
+        <button type="button" class="btn-ghost" id="newDraftBtn">Start blank draft</button>
+        <label class="file-import-label">
+          <input type="file" id="importJsonInput" accept="application/json,.json" hidden>
+          <span>Import JSON draft</span>
+        </label>
+      </div>
+    </aside>
+
+    <section class="editor-column">
+      <div class="status-banner" id="statusBanner" role="status" aria-live="polite" hidden></div>
+
+      <form id="questionnaireForm" novalidate>
+        <!-- Step 1 -->
+        <article class="step-panel" data-step="1">
+          <div class="panel-head">
+            <h2>1. Project type and series</h2>
+            <p class="panel-desc">Pick the kind of video you are making and give it an optional series name.</p>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label">Project type</label>
+            <div class="choice-grid" role="radiogroup" aria-label="Project type">
+              <label class="choice-card">
+                <input type="radio" name="projectType" value="New standalone video" checked>
+                <span class="choice-title">Standalone video</span>
+                <span class="choice-hint">One complete episode, story, or explainer.</span>
+              </label>
+              <label class="choice-card">
+                <input type="radio" name="projectType" value="Continuing series episode">
+                <span class="choice-title">Continuing series</span>
+                <span class="choice-hint">Continues an existing series with shared cast and style.</span>
+              </label>
+              <label class="choice-card">
+                <input type="radio" name="projectType" value="Multi-platform campaign">
+                <span class="choice-title">Multi-platform pack</span>
+                <span class="choice-hint">Main video plus vertical Shorts or Reels cuts.</span>
+              </label>
+              <label class="choice-card">
+                <input type="radio" name="projectType" value="AI UGC Ad Producer">
+                <span class="choice-title">AI UGC Ad Producer</span>
+                <span class="choice-hint">Phone-shot UGC ad using your product, viewer, problem moment, and voice-note pacing.</span>
+              </label>
+              <label class="choice-card">
+                <input type="radio" name="projectType" value="Custom / Freeform">
+                <span class="choice-title">Custom</span>
+                <span class="choice-hint">Any custom format or special project type.</span>
+              </label>
+            </div>
+          </div>
+
+          <section class="ugc-intake-panel" id="ugcIntakePanel" aria-label="AI UGC Ad Producer intake" hidden>
+            <div class="ugc-panel-head">
+              <div>
+                <h3 class="ugc-panel-title">AI UGC Ad Producer intake</h3>
+                <p class="ugc-panel-desc">
+                  Add your real details below. Auto-outline writes casual voice-note beats (~3 spoken words/sec) using only your facts with zero invented stats or buzzwords.
+                </p>
+              </div>
+              <span class="ugc-mode-badge">UGC Mode Active</span>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="ugcProduct">1. Product &amp; what it does (facts only)</label>
+              <div class="chip-group ugc-chip-row" id="ugcProductPresetChips">
+                <button type="button" class="preset-chip" data-ugc-product="Physical product: [Product name] — [factual summary of what it does]">Physical item</button>
+                <button type="button" class="preset-chip" data-ugc-product="Mobile or web app: [App name] — helps with [factual core workflow]">App / software</button>
+                <button type="button" class="preset-chip" data-ugc-product="Skincare or daily care item: [Product name] — daily step for [factual purpose]">Skincare / care</button>
+                <button type="button" class="preset-chip" data-ugc-product="Local or online service: [Service name] — handles [factual service] directly">Service / studio</button>
+              </div>
+              <textarea id="ugcProduct" name="ugcProduct" rows="2" placeholder="Name your exact product/app and what it actually does (only supplied facts — no invented numbers, results, or reviews)"></textarea>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="ugcAudience">2. Target person / viewer</label>
+              <div class="chip-group ugc-chip-row" id="ugcAudiencePresetChips">
+                <button type="button" class="preset-chip" data-ugc-audience="Busy working parents juggling home and daily errands">Busy parents</button>
+                <button type="button" class="preset-chip" data-ugc-audience="Remote workers spending long hours at a desk">Desk workers</button>
+                <button type="button" class="preset-chip" data-ugc-audience="Solo small business owners wearing every hat">Small business owners</button>
+                <button type="button" class="preset-chip" data-ugc-audience="Everyday adults 50+ looking for practical routines">Adults 50+</button>
+                <button type="button" class="preset-chip" data-ugc-audience="Renters or students organizing small spaces">Renters / students</button>
+              </div>
+              <input type="text" id="ugcAudience" name="ugcAudience" placeholder="Click a preset above or type your specific target viewer (e.g. home bakers packing weekend orders)">
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="ugcProblemMoment">3. Moment they feel the problem</label>
+              <div class="chip-group ugc-chip-row" id="ugcProblemPresetChips">
+                <button type="button" class="preset-chip" data-ugc-problem="Facing a cluttered counter or desk right when trying to start the morning">Cluttered morning start</button>
+                <button type="button" class="preset-chip" data-ugc-problem="Hitting a mid-afternoon stall when a simple task takes twice as long">Mid-afternoon friction</button>
+                <button type="button" class="preset-chip" data-ugc-problem="Standing in line or commuting while trying to fix something quickly on their phone">On-the-go rush</button>
+                <button type="button" class="preset-chip" data-ugc-problem="Winding down at night realizing an important daily step got skipped again">End-of-day catch-up</button>
+              </div>
+              <textarea id="ugcProblemMoment" name="ugcProblemMoment" rows="2" placeholder="Click a preset above or type the exact everyday moment they run into the problem"></textarea>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label">4. What can be shown on screen</label>
+              <div class="choice-grid" id="ugcVisualSourceGrid" role="radiogroup" aria-label="What can be shown on screen">
+                <label class="choice-card">
+                  <input type="radio" name="ugcVisualSource" value="Product in hand" checked>
+                  <span class="choice-title">Product in hand</span>
+                  <span class="choice-hint">Creator holds or uses the physical product naturally on phone camera.</span>
+                </label>
+                <label class="choice-card">
+                  <input type="radio" name="ugcVisualSource" value="Real screen recording / app view">
+                  <span class="choice-title">Real screen recording / app view</span>
+                  <span class="choice-hint">Cut to an actual supplied app screen recording (no fake AI UI text).</span>
+                </label>
+                <label class="choice-card">
+                  <input type="radio" name="ugcVisualSource" value="Nothing (talking to camera)">
+                  <span class="choice-title">Nothing (talking to camera)</span>
+                  <span class="choice-hint">Direct voice-note talking to camera with no product prop or screen cutaway.</span>
+                </label>
+                <label class="choice-card">
+                  <input type="radio" name="ugcVisualSource" value="Custom visual source">
+                  <span class="choice-title">Custom visual source</span>
+                  <span class="choice-hint">Describe another real visual or prop setup below.</span>
+                </label>
+              </div>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="ugcVisualNotes">Custom on-screen visual note (optional)</label>
+              <input type="text" id="ugcVisualNotes" name="ugcVisualNotes" placeholder="Type anything not listed (e.g. pouring from the glass bottle at the sink, or real calendar view recording)">
+            </div>
+          </section>
+
+          <div class="field-group">
+            <label class="field-label">Quick-pick series (optional)</label>
+            <div class="chip-group" id="seriesPresetChips">
+              <button type="button" class="preset-chip" data-series="Mystery & Drama Shorts">Mystery &amp; Drama</button>
+              <button type="button" class="preset-chip" data-series="Everyday Comedy Skits">Everyday Comedy</button>
+              <button type="button" class="preset-chip" data-series="Explainers & True Stories">Explainers &amp; Stories</button>
+              <button type="button" class="preset-chip" data-series="Tech & Product Reviews">Tech &amp; Reviews</button>
+              <button type="button" class="preset-chip" data-series="Daily Health & Lifestyle">Health &amp; Lifestyle</button>
+            </div>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label" for="seriesName">Series or project name (or type your own)</label>
+            <input type="text" id="seriesName" name="seriesName" placeholder="Click a preset above or type your own series name">
+          </div>
+
+          <details class="advanced-details">
+            <summary>Advanced details (optional)</summary>
+            <div class="advanced-body">
+              <div class="field-group">
+                <label class="field-label" for="customProjectType">Custom project type</label>
+                <input type="text" id="customProjectType" name="customProjectType" placeholder="e.g. Mini-documentary pilot, Product launch film">
+              </div>
+
+              <div class="field-group">
+                <label class="field-label">Episode label</label>
+                <div class="chip-group" id="episodePresetChips">
+                  <button type="button" class="preset-chip" data-episode="Standalone">Standalone</button>
+                  <button type="button" class="preset-chip" data-episode="Episode 01">Episode 01</button>
+                  <button type="button" class="preset-chip" data-episode="Episode 02">Episode 02</button>
+                  <button type="button" class="preset-chip" data-episode="Episode 03">Episode 03</button>
+                </div>
+              </div>
+
+              <div class="two-col">
+                <div class="field-group">
+                  <label class="field-label" for="episodeLabel">Custom episode label</label>
+                  <input type="text" id="episodeLabel" name="episodeLabel" placeholder="e.g. Episode 01 or Part 2">
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="packSlug">Pack folder name (slug)</label>
+                  <input type="text" id="packSlug" name="packSlug" placeholder="Auto-filled from title">
+                </div>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label">Series continuity rules</label>
+                <div class="chip-group" id="continuityPresetChips">
+                  <label class="toggle-chip">
+                    <input type="checkbox" value="Reuse existing cast and voice profiles from prior episodes">
+                    <span>Reuse cast &amp; voices</span>
+                  </label>
+                  <label class="toggle-chip">
+                    <input type="checkbox" value="Reuse recurring locations and lighting style">
+                    <span>Reuse locations</span>
+                  </label>
+                  <label class="toggle-chip">
+                    <input type="checkbox" value="Carry forward established series tone and visual rules">
+                    <span>Keep series tone</span>
+                  </label>
+                </div>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="continuityNotes">Prior series continuity notes</label>
+                <textarea id="continuityNotes" name="continuityNotes" rows="2" placeholder="Notes on prior episodes, shared characters, or series rules."></textarea>
+              </div>
+            </div>
+          </details>
+        </article>
+
+        <!-- Step 2 -->
+        <article class="step-panel" data-step="2">
+          <div class="panel-head">
+            <h2>2. Platforms and screen shape</h2>
+            <p class="panel-desc">Choose where you want to publish and whether you need widescreen, vertical, or both.</p>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label">Quick platform preset</label>
+            <div class="choice-grid" id="platformBundleGrid" role="radiogroup" aria-label="Platform bundle preset">
+              <label class="choice-card">
+                <input type="radio" name="platformBundle" value="all-dual" checked>
+                <span class="choice-title">All 3 platforms (16:9 &amp; 9:16)</span>
+                <span class="choice-hint">YouTube, Instagram, and Facebook in widescreen and vertical.</span>
+              </label>
+              <label class="choice-card">
+                <input type="radio" name="platformBundle" value="widescreen">
+                <span class="choice-title">Widescreen only (16:9)</span>
+                <span class="choice-hint">Standard horizontal video for YouTube and Facebook.</span>
+              </label>
+              <label class="choice-card">
+                <input type="radio" name="platformBundle" value="vertical">
+                <span class="choice-title">Vertical Reels &amp; Shorts (9:16)</span>
+                <span class="choice-hint">Tall phone format for Shorts, Reels, and Stories.</span>
+              </label>
+              <label class="choice-card">
+                <input type="radio" name="platformBundle" value="custom">
+                <span class="choice-title">Custom</span>
+                <span class="choice-hint">Pick individual channels or type your own below.</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label">Target platforms</label>
+            <div class="check-row">
+              <label class="check-pill">
+                <input type="checkbox" name="platforms" value="YouTube" checked>
+                <span>YouTube</span>
+              </label>
+              <label class="check-pill">
+                <input type="checkbox" name="platforms" value="Instagram" checked>
+                <span>Instagram</span>
+              </label>
+              <label class="check-pill">
+                <input type="checkbox" name="platforms" value="Facebook" checked>
+                <span>Facebook</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label" for="customPlatform">Other platform or custom placement (optional)</label>
+            <input type="text" id="customPlatform" name="customPlatform" placeholder="e.g. LinkedIn, TikTok, Website hero, Newsletter">
+          </div>
+
+          <details class="advanced-details">
+            <summary>Advanced details (optional)</summary>
+            <div class="advanced-body">
+              <div class="field-group">
+                <label class="field-label">Specific placements</label>
+                <div class="placement-grid">
+                  <label class="check-box">
+                    <input type="checkbox" name="placements" value="YouTube Long-form (16:9)" checked>
+                    <span>YouTube Long-form (16:9)</span>
+                  </label>
+                  <label class="check-box">
+                    <input type="checkbox" name="placements" value="YouTube Shorts (9:16)" checked>
+                    <span>YouTube Shorts (9:16)</span>
+                  </label>
+                  <label class="check-box">
+                    <input type="checkbox" name="placements" value="Instagram Reels (9:16)" checked>
+                    <span>Instagram Reels (9:16)</span>
+                  </label>
+                  <label class="check-box">
+                    <input type="checkbox" name="placements" value="Instagram Stories (9:16)">
+                    <span>Instagram Stories (9:16)</span>
+                  </label>
+                  <label class="check-box">
+                    <input type="checkbox" name="placements" value="Instagram Feed (4:5 or 1:1)">
+                    <span>Instagram Feed (4:5 or 1:1)</span>
+                  </label>
+                  <label class="check-box">
+                    <input type="checkbox" name="placements" value="Facebook Feed / Watch (16:9)" checked>
+                    <span>Facebook Feed / Watch (16:9)</span>
+                  </label>
+                  <label class="check-box">
+                    <input type="checkbox" name="placements" value="Facebook Reels / Stories (9:16)" checked>
+                    <span>Facebook Reels / Stories (9:16)</span>
+                  </label>
+                </div>
+              </div>
+
+              <div class="two-col">
+                <div class="field-group">
+                  <label class="field-label" for="primaryAspectRatio">Primary aspect ratio</label>
+                  <select id="primaryAspectRatio" name="primaryAspectRatio">
+                    <option value="16:9 (Widescreen)">16:9 (Widescreen)</option>
+                    <option value="9:16 (Vertical)">9:16 (Vertical)</option>
+                    <option value="Both 16:9 and 9:16 (Dual-ratio)">Both 16:9 and 9:16 (Dual-ratio)</option>
+                    <option value="4:5 (Portrait Feed)">4:5 (Portrait Feed)</option>
+                    <option value="1:1 (Square Feed)">1:1 (Square Feed)</option>
+                    <option value="Custom">Custom</option>
+                  </select>
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="secondaryAspectRatio">Secondary adapted ratio</label>
+                  <select id="secondaryAspectRatio" name="secondaryAspectRatio">
+                    <option value="9:16 (Shorts, Reels, Stories)">9:16 (Shorts, Reels, Stories)</option>
+                    <option value="16:9 (Landscape YouTube / Facebook)">16:9 (Landscape YouTube / Facebook)</option>
+                    <option value="None (Single ratio only)">None (Single ratio only)</option>
+                    <option value="4:5 (Feed portrait)">4:5 (Feed portrait)</option>
+                    <option value="1:1 (Feed square)">1:1 (Feed square)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="customAspectRatio">Custom aspect ratio or resolution</label>
+                <input type="text" id="customAspectRatio" name="customAspectRatio" placeholder="e.g. 2.39:1 cinema or 4K 3840x2160">
+              </div>
+
+              <div class="field-group">
+                <label class="field-label">Framing and caption options</label>
+                <div class="chip-group" id="formatPresetChips">
+                  <label class="toggle-chip">
+                    <input type="checkbox" value="Keep subjects inside 9:16 vertical UI safe margins" checked>
+                    <span>Vertical safe margins</span>
+                  </label>
+                  <label class="toggle-chip">
+                    <input type="checkbox" value="Use clean legible captions for muted Instagram and Facebook autoplay" checked>
+                    <span>Legible captions</span>
+                  </label>
+                  <label class="toggle-chip">
+                    <input type="checkbox" value="Frame main action centered for dual 16:9 and 9:16 exports">
+                    <span>Center-safe framing</span>
+                  </label>
+                </div>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="platformFormattingNotes">Framing and caption notes</label>
+                <textarea id="platformFormattingNotes" name="platformFormattingNotes" rows="2" placeholder="Custom subtitle, thumbnail, or crop notes."></textarea>
+              </div>
+            </div>
+          </details>
+        </article>
+
+        <!-- Step 3 -->
+        <article class="step-panel" data-step="3">
+          <div class="panel-head">
+            <h2>3. Length and shot count</h2>
+            <p class="panel-desc">Pick roughly how long your video should be, or enter your own length.</p>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label">Video length preset</label>
+            <div class="choice-grid" id="lengthPresetGrid" role="radiogroup" aria-label="Length and shot count preset">
+              <label class="choice-card">
+                <input type="radio" name="lengthPreset" value="quick-short">
+                <span class="choice-title">Quick clip (30-45 sec)</span>
+                <span class="choice-hint">2 scenes, 6 shots (fast hook or skit).</span>
+              </label>
+              <label class="choice-card">
+                <input type="radio" name="lengthPreset" value="standard-short">
+                <span class="choice-title">Short video (45-60 sec)</span>
+                <span class="choice-hint">3 scenes, 9 shots (Reels &amp; Shorts sweet spot).</span>
+              </label>
+              <label class="choice-card">
+                <input type="radio" name="lengthPreset" value="mini-guide" checked>
+                <span class="choice-title">Standard video (2-3 min)</span>
+                <span class="choice-hint">4 scenes, 12 shots + 45 sec vertical cut.</span>
+              </label>
+              <label class="choice-card">
+                <input type="radio" name="lengthPreset" value="deep-guide">
+                <span class="choice-title">Longer story (4-6 min)</span>
+                <span class="choice-hint">5 scenes, 16 shots + 50 sec vertical cut.</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label" for="mainLength">Custom length (optional)</label>
+            <input type="text" id="mainLength" name="mainLength" placeholder="e.g. 2-3 min, 90 sec, or 8 min">
+          </div>
+
+          <details class="advanced-details">
+            <summary>Advanced details (optional)</summary>
+            <div class="advanced-body">
+              <div class="two-col">
+                <div class="field-group">
+                  <label class="field-label" for="sceneCount">Scene count</label>
+                  <input type="number" id="sceneCount" name="sceneCount" min="1" max="50" placeholder="e.g. 4">
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="shotCount">Shot count</label>
+                  <input type="number" id="shotCount" name="shotCount" min="1" max="150" placeholder="e.g. 12">
+                </div>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="shortLength">Short-form cut length</label>
+                <input type="text" id="shortLength" name="shortLength" placeholder="e.g. 45 sec (or N/A)">
+              </div>
+
+              <div class="field-group">
+                <label class="field-label">Pacing feel</label>
+                <div class="chip-group" id="pacingPresetChips">
+                  <label class="toggle-chip">
+                    <input type="checkbox" value="Balanced visual rhythm (5-7 sec per shot)" checked>
+                    <span>Balanced (5-7s/shot)</span>
+                  </label>
+                  <label class="toggle-chip">
+                    <input type="checkbox" value="Snappy modern pacing (3-5 sec per shot)">
+                    <span>Snappy (3-5s/shot)</span>
+                  </label>
+                  <label class="toggle-chip">
+                    <input type="checkbox" value="Cinematic slow-burn pacing with deliberate pauses">
+                    <span>Slow-burn tension</span>
+                  </label>
+                  <label class="toggle-chip">
+                    <input type="checkbox" value="Calm unhurried pace (7-10 sec per shot)">
+                    <span>Calm &amp; unhurried</span>
+                  </label>
+                </div>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="pacingNotes">Pacing notes</label>
+                <textarea id="pacingNotes" name="pacingNotes" rows="2" placeholder="Custom pacing or cut speed notes."></textarea>
+              </div>
+            </div>
+          </details>
+        </article>
+
+        <!-- Step 4 -->
+        <article class="step-panel" data-step="4">
+          <div class="panel-head">
+            <h2>4. Topic and outline</h2>
+            <p class="panel-desc">Pick a topic style, drop in a 1-line idea, and let Story Builder draft your outline—or write it yourself.</p>
+          </div>
+
+          <div class="ugc-step4-notice" id="ugcStep4Notice" hidden>
+            <div class="ugc-step4-copy">
+              <strong>AI UGC Ad Producer mode active</strong>
+              <span id="ugcStep4Summary">Voice-note pacing (~3 spoken words/sec), supplied facts only, zero buzzwords.</span>
+            </div>
+            <button type="button" class="btn-secondary" id="editUgcIntakeBtn">Edit UGC intake</button>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label">How would you like to write the outline?</label>
+            <div class="mode-grid" role="radiogroup" aria-label="Outline planning mode">
+              <label class="choice-card mode-card">
+                <input type="radio" name="outlineMode" value="auto" checked>
+                <span class="choice-title">Write the outline for me</span>
+                <span class="choice-hint">Drafts a clean title, scene beats, cast, and locations from a 1-line idea.</span>
+              </label>
+              <label class="choice-card mode-card">
+                <input type="radio" name="outlineMode" value="manual">
+                <span class="choice-title">I'll write it myself</span>
+                <span class="choice-hint">Keep every text box manual without automatic edits.</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label">Topic style</label>
+            <div class="pillar-grid" id="topicPillarGrid" role="radiogroup" aria-label="Topic style"></div>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label" for="customTopicPillar">Custom topic or category (optional)</label>
+            <input type="text" id="customTopicPillar" name="customTopicPillar" placeholder="Type any custom niche or genre (e.g. Sci-Fi Mystery, Cooking, Woodworking, Travel Vlog)">
+          </div>
+
+          <div class="field-group">
+            <label class="field-label">Starter ideas (click one to fill)</label>
+            <div class="topic-cards-grid two-col" id="suggestedTopicGrid"></div>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label" for="roughIdea">Your rough 1-line idea</label>
+            <div class="idea-action-row">
+              <input type="text" id="roughIdea" name="roughIdea" placeholder="Type any 1-line idea (e.g. A detective finds a watch ticking backward at midnight)">
+              <button type="button" class="btn-primary" id="autoGenerateBtn">Write the outline for me</button>
+            </div>
+          </div>
+
+          <hr class="field-divider">
+
+          <div class="field-group">
+            <label class="field-label" for="title">Working video title</label>
+            <input type="text" id="title" name="title" placeholder="Auto-filled or enter your title">
+          </div>
+
+          <div class="field-group">
+            <label class="field-label" for="outlineNotes">Scene-by-scene outline</label>
+            <textarea id="outlineNotes" name="outlineNotes" rows="5" placeholder="Auto-filled scene beats or write your own outline here."></textarea>
+          </div>
+
+          <details class="advanced-details">
+            <summary>Advanced details (optional)</summary>
+            <div class="advanced-body">
+              <div class="field-group">
+                <label class="field-label">Opening hook style</label>
+                <div class="chip-group" id="hookStyleChips" role="radiogroup" aria-label="Hook style">
+                  <label class="radio-chip">
+                    <input type="radio" name="hookStyle" value="Relatable everyday moment" checked>
+                    <span>Relatable moment</span>
+                  </label>
+                  <label class="radio-chip">
+                    <input type="radio" name="hookStyle" value="Dramatic cold open / tension">
+                    <span>Dramatic opener</span>
+                  </label>
+                  <label class="radio-chip">
+                    <input type="radio" name="hookStyle" value="Sharp comedic setup">
+                    <span>Comedic setup</span>
+                  </label>
+                  <label class="radio-chip">
+                    <input type="radio" name="hookStyle" value="Surprising twist or question">
+                    <span>Surprising question</span>
+                  </label>
+                  <label class="radio-chip">
+                    <input type="radio" name="hookStyle" value="Custom hook style">
+                    <span>Custom</span>
+                  </label>
+                </div>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="customHookStyle">Custom hook style</label>
+                <input type="text" id="customHookStyle" name="customHookStyle" placeholder="e.g. Reverse flash-forward, Quiet ASMR opening">
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="coreConcept">Expanded premise and viewer takeaway</label>
+                <textarea id="coreConcept" name="coreConcept" rows="2" placeholder="One or two sentences summarizing the main takeaway."></textarea>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="openingHook">Opening hook (first 3-5 seconds)</label>
+                <textarea id="openingHook" name="openingHook" rows="2" placeholder="First spoken line or opening image."></textarea>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="closingCta">Closing line or call to action</label>
+                <input type="text" id="closingCta" name="closingCta" placeholder="Closing takeaway, question, or CTA">
+              </div>
+            </div>
+          </details>
+        </article>
+
+        <!-- Step 5 -->
+        <article class="step-panel" data-step="5">
+          <div class="panel-head">
+            <h2>5. Style, voice, and rules</h2>
+            <p class="panel-desc">Pick channel guardrails (or None / Custom Only), add your own custom rules, and choose a voice tone.</p>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label">Channel / Content Guardrail Presets</label>
+            <div class="choice-grid three-col-cards" id="channelGuardrailGrid" role="group" aria-label="Channel guardrail presets">
+              <label class="choice-card guardrail-card">
+                <span class="guardrail-card-head">
+                  <input type="checkbox" name="channelGuardrails" value="General Creator / Storytelling">
+                  <span class="choice-title">General Creator / Storytelling</span>
+                </span>
+                <span class="choice-hint">Clean continuity, varied visuals, no unrequested overlays.</span>
+              </label>
+              <label class="choice-card guardrail-card">
+                <span class="guardrail-card-head">
+                  <input type="checkbox" name="channelGuardrails" value="Education / Explainer" checked>
+                  <span class="choice-title">Education / Explainer</span>
+                </span>
+                <span class="choice-hint">Accurate facts only, clear diagrams, calm pacing.</span>
+              </label>
+              <label class="choice-card guardrail-card">
+                <span class="guardrail-card-head">
+                  <input type="checkbox" name="channelGuardrails" value="Product / UGC Ad">
+                  <span class="choice-title">Product / UGC Ad</span>
+                </span>
+                <span class="choice-hint">Natural creator feel, no invented stats, consistent product look.</span>
+              </label>
+              <label class="choice-card guardrail-card">
+                <span class="guardrail-card-head">
+                  <input type="checkbox" name="channelGuardrails" value="Finance / Business">
+                  <span class="choice-title">Finance / Business</span>
+                </span>
+                <span class="choice-hint">No guaranteed-return claims, clear educational framing.</span>
+              </label>
+              <label class="choice-card guardrail-card">
+                <span class="guardrail-card-head">
+                  <input type="checkbox" name="channelGuardrails" value="Health & Wellness">
+                  <span class="choice-title">Health &amp; Wellness</span>
+                </span>
+                <span class="choice-hint">No fake AI doctors/clinicians, grounded claims, varied visuals.</span>
+              </label>
+              <label class="choice-card guardrail-card">
+                <span class="guardrail-card-head">
+                  <input type="checkbox" name="channelGuardrails" value="None / Custom Only">
+                  <span class="choice-title">None / Custom Only</span>
+                </span>
+                <span class="choice-hint">Use only your custom channel rules below.</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label" for="customRules">Custom Channel Rules</label>
+            <textarea id="customRules" name="customRules" rows="2" placeholder="Type, edit, or paste any rules for your channel or brand."></textarea>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label">Voice &amp; tone</label>
+            <div class="chip-group" id="voicePresetChips">
+              <button type="button" class="preset-chip" data-voice="Clear, friendly narrator with natural conversational pacing">Friendly explainer</button>
+              <button type="button" class="preset-chip" data-voice="Low-key grounded dramatic voice paired with natural dialogue">Dramatic story</button>
+              <button type="button" class="preset-chip" data-voice="Crisp witty delivery with quick comedic timing">Witty comedy</button>
+              <button type="button" class="preset-chip" data-voice="Natural phone-camera creator voice, warm and direct">Natural UGC creator</button>
+              <button type="button" class="preset-chip" data-voice="No voiceover (visual storytelling, music, and sound effects only)">Visuals &amp; SFX only</button>
+            </div>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label" for="voiceStyle">Custom voice note (optional)</label>
+            <input type="text" id="voiceStyle" name="voiceStyle" placeholder="Click a preset above or describe custom voice style">
+          </div>
+
+          <details class="advanced-details">
+            <summary>Advanced details (optional)</summary>
+            <div class="advanced-body">
+              <div class="field-group">
+                <label class="field-label">Visual style chips</label>
+                <div class="chip-group" id="visualPresetChips">
+                  <label class="toggle-chip">
+                    <input type="checkbox" name="visualPresets" value="Dynamic B-roll + clean motion graphics" checked>
+                    <span>B-roll + graphics</span>
+                  </label>
+                  <label class="toggle-chip">
+                    <input type="checkbox" name="visualPresets" value="Moody cinematic lighting & shallow depth">
+                    <span>Cinematic moody</span>
+                  </label>
+                  <label class="toggle-chip">
+                    <input type="checkbox" name="visualPresets" value="Bright clean studio / product framing">
+                    <span>Clean studio</span>
+                  </label>
+                  <label class="toggle-chip">
+                    <input type="checkbox" name="visualPresets" value="Everyday natural home & outdoor scenes">
+                    <span>Natural everyday</span>
+                  </label>
+                  <label class="toggle-chip">
+                    <input type="checkbox" name="visualPresets" value="Clean educational diagrams & callouts">
+                    <span>Diagrams &amp; callouts</span>
+                  </label>
+                </div>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="visualVarietyPlan">Visual style notes</label>
+                <textarea id="visualVarietyPlan" name="visualVarietyPlan" rows="2" placeholder="Custom camera angles, lighting, or color notes."></textarea>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label">Music, watermark, and end card</label>
+                <div class="choice-grid" id="brandingPresetGrid">
+                  <label class="choice-card">
+                    <input type="radio" name="brandingPreset" value="none" checked>
+                    <span class="choice-title">Clean speech / SFX only</span>
+                    <span class="choice-hint">Omit music, watermark, and end card unless provided.</span>
+                  </label>
+                  <label class="choice-card">
+                    <input type="radio" name="brandingPreset" value="music-only">
+                    <span class="choice-title">Music from music/</span>
+                    <span class="choice-hint">Add soft background track provided in music/.</span>
+                  </label>
+                  <label class="choice-card">
+                    <input type="radio" name="brandingPreset" value="full-package">
+                    <span class="choice-title">Music + watermark + end card</span>
+                    <span class="choice-hint">Include provided music, watermark, and end card.</span>
+                  </label>
+                  <label class="choice-card">
+                    <input type="radio" name="brandingPreset" value="custom">
+                    <span class="choice-title">Custom</span>
+                    <span class="choice-hint">Describe custom audio or overlay needs below.</span>
+                  </label>
+                </div>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="brandingMusicNotes">Audio &amp; branding notes</label>
+                <textarea id="brandingMusicNotes" name="brandingMusicNotes" rows="2" placeholder="Music mood or overlay details."></textarea>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label">Platform disclosure options</label>
+                <div class="chip-group" id="compliancePresetChips">
+                  <label class="toggle-chip">
+                    <input type="checkbox" value="Enable YouTube altered/synthetic content and Meta AI info disclosures where realistic AI visuals or voices are used" checked>
+                    <span>Synthetic-media disclosure</span>
+                  </label>
+                  <label class="toggle-chip">
+                    <input type="checkbox" value="Keep claims accurate and free of deceptive framing">
+                    <span>Accurate non-deceptive claims</span>
+                  </label>
+                </div>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="disclosureNotes">Platform disclosure notes</label>
+                <textarea id="disclosureNotes" name="disclosureNotes" rows="2" placeholder="Custom disclosure notes."></textarea>
+              </div>
+            </div>
+          </details>
+        </article>
+
+        <!-- Step 6 -->
+        <article class="step-panel" data-step="6">
+          <div class="panel-head">
+            <div class="panel-head-row">
+              <div>
+                <h2>6. Cast and visual subjects</h2>
+                <p class="panel-desc">Keep it simple with 1-2 main subjects, or add another anytime.</p>
+              </div>
+              <button type="button" class="btn-secondary" id="addCastBtn">+ Add another</button>
+            </div>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label">Quick-add subject</label>
+            <div class="chip-group" id="castPresetBar"></div>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label" for="customCastNameInput">Or type a custom character or subject</label>
+            <div class="idea-action-row">
+              <input type="text" id="customCastNameInput" placeholder="e.g. Detective Clara, Product Macro, Talking Mug">
+              <button type="button" class="btn-secondary" id="addCustomCastBtn">Add custom</button>
+            </div>
+          </div>
+
+          <datalist id="castTypeSuggestions">
+            <option value="Lead presenter or character">
+            <option value="Dialogue partner or foil">
+            <option value="Close-up hands or object shots">
+            <option value="Visual diagram or motion text">
+            <option value="Everyday 50+ presenter">
+          </datalist>
+
+          <div class="warning-box" id="castGuardrailWarning" hidden></div>
+          <div class="repeater-list" id="castList"></div>
+        </article>
+
+        <!-- Step 7 -->
+        <article class="step-panel" data-step="7">
+          <div class="panel-head">
+            <div class="panel-head-row">
+              <div>
+                <h2>7. Locations and settings</h2>
+                <p class="panel-desc">Pick 1-2 main settings for your scenes, or add your own.</p>
+              </div>
+              <button type="button" class="btn-secondary" id="addLocationBtn">+ Add another</button>
+            </div>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label">Quick-add setting</label>
+            <div class="chip-group" id="locationPresetBar"></div>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label" for="customLocationNameInput">Or type a custom location</label>
+            <div class="idea-action-row">
+              <input type="text" id="customLocationNameInput" placeholder="e.g. Neon Diner, 1920s Train Cabin, Pottery Studio">
+              <button type="button" class="btn-secondary" id="addCustomLocationBtn">Add custom</button>
+            </div>
+          </div>
+
+          <div class="repeater-list" id="locationsList"></div>
+        </article>
+
+        <!-- Step 8 -->
+        <article class="step-panel" data-step="8">
+          <div class="panel-head">
+            <h2>8. Workflow and notes</h2>
+            <p class="panel-desc">Confirm production and safety rules and add any final notes for filming, AI tools, or editing.</p>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label">Workflow safety rules</label>
+            <div class="chip-group" id="flowPresetChips">
+              <label class="toggle-chip">
+                <input type="checkbox" value="Generate one scene at a time in Google Flow and pause to report credit usage." checked>
+                <span>1 scene at a time + pause</span>
+              </label>
+              <label class="toggle-chip">
+                <input type="checkbox" value="Match target aspect ratio and attach cast/location references per shot." checked>
+                <span>Lock ratio &amp; references</span>
+              </label>
+              <label class="toggle-chip">
+                <input type="checkbox" value="Skip existing clips in clips/ without altering original files." checked>
+                <span>Protect clips/ originals</span>
+              </label>
+              <label class="toggle-chip">
+                <input type="checkbox" value="Edit copies only inside work/ and run full audio/video checks before export." checked>
+                <span>Edit in work/ + full QA</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label" for="reviewNotes">Production or revision notes (optional)</label>
+            <textarea id="reviewNotes" name="reviewNotes" rows="3" placeholder="Any extra instructions, mood reminders, or assembly notes."></textarea>
+          </div>
+
+          <details class="advanced-details">
+            <summary>Advanced details (optional)</summary>
+            <div class="advanced-body">
+              <div class="field-group">
+                <label class="field-label" for="flowNotes">Detailed Google Flow &amp; assembly instructions</label>
+                <textarea id="flowNotes" name="flowNotes" rows="3" placeholder="Detailed instructions included in 03-flow-agent.md and 04-antigravity.md."></textarea>
+              </div>
+            </div>
+          </details>
+        </article>
+
+        <!-- Step 9 -->
+        <article class="step-panel" data-step="9">
+          <div class="panel-head">
+            <h2>9. Review and export PDF</h2>
+            <p class="panel-desc">Check your summary, regenerate for another variation if needed, and download your PDF.</p>
+          </div>
+
+          <div class="handoff-box" id="handoffBox">
+            <div class="handoff-text">
+              <h3>Ready to export your video plan</h3>
+              <p id="handoffInstruction">
+                Download a PDF summary, a complete Pack (.zip) with scripts and shots.csv, or a JSON draft—works standalone in your browser.
+              </p>
+            </div>
+            <div class="handoff-actions">
+              <button type="button" class="btn-secondary" id="regenerateReviewBtn">Write it again / Regenerate</button>
+              <button type="button" class="btn-secondary" id="saveReviewBtn">Save locally</button>
+              <button type="button" class="btn-secondary" id="exportJsonBtn">Export JSON</button>
+              <button type="button" class="btn-secondary" id="downloadPackZipBtn">Download Pack (.zip)</button>
+              <button type="button" class="btn-primary" id="downloadPdfReviewBtn">Download PDF</button>
+            </div>
+          </div>
+
+          <details class="optional-guide" id="antigravityGuideBox">
+            <summary>Use with Antigravity / Google Flow (Optional)</summary>
+            <div class="optional-guide-body">
+              <p>
+                Everything you export above (PDF, Pack <code>.zip</code>, and JSON) is complete and usable on its own with any camera, phone, or video editor.
+              </p>
+              <p>
+                <strong>Optional local automation:</strong> If you use Antigravity and Google Flow locally, drop the downloaded PDF or extracted pack folder into your Story Builder workspace to automate references, clip generation, and video assembly.
+              </p>
+            </div>
+          </details>
+
+          <div class="checklist-box" id="readinessChecklist"></div>
+          <div class="review-preview" id="reviewPreview"></div>
+        </article>
+
+        <div class="wizard-footer" id="wizardFooter">
+          <button type="button" class="btn-secondary" id="prevStepBtn">Previous step</button>
+          <span class="step-counter num" id="footerStepCounter">Step 1 of 9</span>
+          <button type="button" class="btn-primary" id="nextStepBtn">Next step</button>
+        </div>
+      </form>
+    </section>
+  </main>
+
+  <!-- Saved Packs Modal -->
+  <div class="modal-backdrop" id="savedModal" hidden aria-hidden="true">
+    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="savedModalTitle">
+      <div class="modal-header">
+        <h2 id="savedModalTitle">Saved questionnaires</h2>
+        <button type="button" class="btn-ghost" id="closeSavedBtn" aria-label="Close saved packs">Close</button>
+      </div>
+      <p class="modal-subtitle" id="savedModalSubtitle">
+        Stored privately in your browser on this device so you can reload, edit, or export PDF, Pack (.zip), or JSON anytime.
+      </p>
+      <div class="saved-list" id="savedList"></div>
+    </div>
+  </div>
+
+  <script src="./generator.js"></script>
+  <script src="./pdfClient.js"></script>
+  <script src="./packExporter.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>

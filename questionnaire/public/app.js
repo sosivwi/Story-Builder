@@ -1,0 +1,2122 @@
+(() => {
+  'use strict';
+
+  const LEGACY_DRAFT_STORAGE_KEY = 'storyBuilder_activeDraft_v1';
+  const SESSION_DRAFT_STORAGE_KEY = 'storyBuilder_sessionDraft_v2';
+  const SAVED_PACKS_STORAGE_KEY = 'storyBuilder_savedPacks_v1';
+  const THEME_STORAGE_KEY = 'storyBuilder_theme_v1';
+  const gen = window.StoryBuilderGenerator;
+  const pdfClient = window.StoryBuilderPdf;
+  const packExporter = window.StoryBuilderPackExporter;
+
+  const STEPS = [
+    { id: 1, label: '1. Project & series' },
+    { id: 2, label: '2. Platforms & ratio' },
+    { id: 3, label: '3. Length & shots' },
+    { id: 4, label: '4. Topic & outline' },
+    { id: 5, label: '5. Style & rules' },
+    { id: 6, label: '6. Cast & visuals' },
+    { id: 7, label: '7. Locations' },
+    { id: 8, label: '8. Flow & notes' },
+    { id: 9, label: '9. Review & PDF' }
+  ];
+
+  const PLATFORM_BUNDLES = {
+    'all-dual': {
+      platforms: ['YouTube', 'Instagram', 'Facebook'],
+      placements: [
+        'YouTube Long-form (16:9)',
+        'YouTube Shorts (9:16)',
+        'Instagram Reels (9:16)',
+        'Facebook Feed / Watch (16:9)',
+        'Facebook Reels / Stories (9:16)'
+      ],
+      primaryAspectRatio: 'Both 16:9 and 9:16 (Dual-ratio)',
+      secondaryAspectRatio: '9:16 (Shorts, Reels, Stories)'
+    },
+    widescreen: {
+      platforms: ['YouTube', 'Facebook'],
+      placements: ['YouTube Long-form (16:9)', 'Facebook Feed / Watch (16:9)'],
+      primaryAspectRatio: '16:9 (Widescreen)',
+      secondaryAspectRatio: 'None (Single ratio only)'
+    },
+    vertical: {
+      platforms: ['YouTube', 'Instagram', 'Facebook'],
+      placements: [
+        'YouTube Shorts (9:16)',
+        'Instagram Reels (9:16)',
+        'Instagram Stories (9:16)',
+        'Facebook Reels / Stories (9:16)'
+      ],
+      primaryAspectRatio: '9:16 (Vertical)',
+      secondaryAspectRatio: 'None (Single ratio only)'
+    }
+  };
+
+  const LENGTH_PRESETS = {
+    'quick-short': { mainLength: '30-45 sec', shortLength: '30-45 sec', sceneCount: '2', shotCount: '6' },
+    'standard-short': { mainLength: '45-60 sec', shortLength: '45-60 sec', sceneCount: '3', shotCount: '9' },
+    'mini-guide': { mainLength: '2-3 min', shortLength: '45 sec', sceneCount: '4', shotCount: '12' },
+    'deep-guide': { mainLength: '4-6 min', shortLength: '50 sec', sceneCount: '5', shotCount: '16' },
+    'long-feature': { mainLength: '8-12 min', shortLength: '60 sec', sceneCount: '7', shotCount: '24' }
+  };
+
+  const BRANDING_PRESETS = {
+    none: 'None requested (omit unrequested music, watermark, and end card)',
+    'music-only': 'Soft background music from music/ only (if provided by user)',
+    'music-watermark': 'Background music from music/ and subtle channel watermark (only if provided)',
+    'full-package': 'Background music from music/, channel watermark, and end card (only if provided)',
+    custom: ''
+  };
+
+  function createEmptyCast(name = '') {
+    return {
+      name,
+      subjectType: 'On-camera presenter / narrator',
+      appearance: '',
+      wardrobe: '',
+      voice: ''
+    };
+  }
+
+  function createEmptyLocation(name = '') {
+    return {
+      name,
+      environment: '',
+      lighting: '',
+      paletteProps: '',
+      continuityNotes: ''
+    };
+  }
+
+  function isBlankCast(item) {
+    return !item.name && !item.appearance && !item.wardrobe && !item.voice;
+  }
+
+  function isBlankLocation(item) {
+    return !item.name && !item.environment && !item.lighting && !item.paletteProps && !item.continuityNotes;
+  }
+
+  function createDefaultState() {
+    return {
+      id: null,
+      createdAt: null,
+      updatedAt: null,
+      projectType: 'New standalone video',
+      customProjectType: '',
+      ugcMode: false,
+      ugcProduct: '',
+      ugcAudience: '',
+      ugcProblemMoment: '',
+      ugcVisualSource: 'Product in hand',
+      ugcVisualNotes: '',
+      packSlug: '',
+      seriesName: '',
+      episodeLabel: '',
+      continuityNotes: '',
+      platformBundle: 'all-dual',
+      platforms: ['YouTube', 'Instagram', 'Facebook'],
+      customPlatform: '',
+      placements: [
+        'YouTube Long-form (16:9)',
+        'YouTube Shorts (9:16)',
+        'Instagram Reels (9:16)',
+        'Facebook Feed / Watch (16:9)',
+        'Facebook Reels / Stories (9:16)'
+      ],
+      primaryAspectRatio: 'Both 16:9 and 9:16 (Dual-ratio)',
+      secondaryAspectRatio: '9:16 (Shorts, Reels, Stories)',
+      customAspectRatio: '',
+      platformFormattingNotes: 'Keep subjects inside 9:16 vertical UI safe margins\nUse clean legible captions for muted Instagram and Facebook autoplay',
+      lengthPreset: 'mini-guide',
+      mainLength: '2-3 min',
+      shortLength: '45 sec',
+      sceneCount: '4',
+      shotCount: '12',
+      pacingNotes: 'Balanced visual rhythm (5-7 sec per shot)',
+      outlineMode: 'auto',
+      topicPillar: 'Education / Explainers',
+      customTopicPillar: '',
+      selectedTopicId: '',
+      roughIdea: '',
+      hookStyle: 'Relatable everyday moment',
+      customHookStyle: '',
+      variationIndex: 0,
+      title: '',
+      coreConcept: '',
+      openingHook: '',
+      outlineNotes: '',
+      closingCta: '',
+      channelGuardrails: ['Education / Explainer'],
+      voiceStyle: '',
+      visualPresets: ['Dynamic B-roll + clean motion graphics'],
+      visualVarietyPlan: '',
+      brandingPreset: 'none',
+      brandingMusicNotes: BRANDING_PRESETS.none,
+      disclosureNotes: 'Enable YouTube altered/synthetic content and Meta AI info disclosures where realistic AI visuals or voices are used',
+      customRules: '',
+      cast: [createEmptyCast()],
+      locations: [createEmptyLocation()],
+      flowNotes: 'Generate one scene at a time in Google Flow and pause to report credit usage.\nMatch target aspect ratio and attach cast/location references per shot.\nSkip existing clips in clips/ without altering original files.\nEdit copies only inside work/ and run full audio/video checks before export.',
+      reviewNotes: '',
+      visitedSteps: [1],
+      confirmedSteps: [],
+      isFinished: false
+    };
+  }
+
+  let state = createDefaultState();
+  let currentStep = 1;
+  let viewMode = 'wizard';
+  let slugEditedManually = false;
+  let channelGuardrailsManual = false;
+  let undoRegenSnapshot = null;
+  let themeMediaQuery = null;
+  let storageMode = 'browser';
+
+  function resolveTheme(pref) {
+    if (pref === 'light' || pref === 'dark') return pref;
+    const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    return prefersDark ? 'dark' : 'light';
+  }
+
+  function applyTheme(pref, persist = true) {
+    const cleanPref = (pref === 'light' || pref === 'dark' || pref === 'system') ? pref : 'system';
+    const resolved = resolveTheme(cleanPref);
+    document.documentElement.dataset.themePref = cleanPref;
+    document.documentElement.dataset.theme = resolved;
+    document.documentElement.style.colorScheme = resolved;
+    document.querySelectorAll('input[name="themeMode"]').forEach((radio) => {
+      radio.checked = radio.value === cleanPref;
+    });
+    if (persist) {
+      try {
+        localStorage.setItem(THEME_STORAGE_KEY, cleanPref);
+      } catch (_) {}
+    }
+  }
+
+  function initTheme() {
+    let savedPref = 'system';
+    try {
+      const stored = localStorage.getItem(THEME_STORAGE_KEY);
+      if (stored === 'light' || stored === 'dark' || stored === 'system') {
+        savedPref = stored;
+      }
+    } catch (_) {}
+
+    applyTheme(savedPref, false);
+
+    document.querySelectorAll('input[name="themeMode"]').forEach((radio) => {
+      radio.addEventListener('change', (e) => {
+        if (!e.target.checked) return;
+        document.documentElement.classList.add('theme-transition');
+        applyTheme(e.target.value, true);
+        window.setTimeout(() => {
+          document.documentElement.classList.remove('theme-transition');
+        }, 260);
+      });
+    });
+
+    if (window.matchMedia) {
+      themeMediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+      const onSystemThemeChange = () => {
+        if ((document.documentElement.dataset.themePref || 'system') === 'system') {
+          applyTheme('system', false);
+        }
+      };
+      if (typeof themeMediaQuery.addEventListener === 'function') {
+        themeMediaQuery.addEventListener('change', onSystemThemeChange);
+      } else if (typeof themeMediaQuery.addListener === 'function') {
+        themeMediaQuery.addListener(onSystemThemeChange);
+      }
+    }
+  }
+
+  const form = document.getElementById('questionnaireForm');
+  const stepNav = document.getElementById('stepNav');
+  const stepPanels = Array.from(document.querySelectorAll('.step-panel'));
+  const wizardFooter = document.getElementById('wizardFooter');
+  const prevStepBtn = document.getElementById('prevStepBtn');
+  const nextStepBtn = document.getElementById('nextStepBtn');
+  const footerStepCounter = document.getElementById('footerStepCounter');
+  const progressLabel = document.getElementById('progressLabel');
+  const completionLabel = document.getElementById('completionLabel');
+  const progressFill = document.getElementById('progressFill');
+  const saveIndicator = document.getElementById('saveIndicator');
+  const statusBanner = document.getElementById('statusBanner');
+  const castListEl = document.getElementById('castList');
+  const locationsListEl = document.getElementById('locationsList');
+  const castGuardrailWarning = document.getElementById('castGuardrailWarning');
+  const readinessChecklist = document.getElementById('readinessChecklist');
+  const reviewPreview = document.getElementById('reviewPreview');
+  const savedModal = document.getElementById('savedModal');
+  const savedListEl = document.getElementById('savedList');
+  const savedCountEl = document.getElementById('savedCount');
+  const topicPillarGrid = document.getElementById('topicPillarGrid');
+  const suggestedTopicGrid = document.getElementById('suggestedTopicGrid');
+  const castPresetBar = document.getElementById('castPresetBar');
+  const locationPresetBar = document.getElementById('locationPresetBar');
+  const ugcIntakePanel = document.getElementById('ugcIntakePanel');
+  const ugcStep4Notice = document.getElementById('ugcStep4Notice');
+  const ugcStep4Summary = document.getElementById('ugcStep4Summary');
+  const savedModalSubtitle = document.getElementById('savedModalSubtitle');
+
+  const stepNavButtons = new Map();
+
+  function isUgcMode(targetState = state) {
+    return Boolean(targetState && (targetState.projectType === 'AI UGC Ad Producer' || targetState.ugcMode === true));
+  }
+
+  function slugify(value) {
+    return gen ? gen.toSafeSlug(value, '') : String(value || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48);
+  }
+
+  function showBanner(type, message, actionBtn) {
+    statusBanner.className = `status-banner ${type === 'error' ? 'is-error' : 'is-success'}`;
+    statusBanner.innerHTML = '';
+
+    const msgSpan = document.createElement('span');
+    msgSpan.textContent = message;
+    statusBanner.appendChild(msgSpan);
+
+    if (actionBtn) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'btn-secondary';
+      btn.textContent = actionBtn.label;
+      btn.addEventListener('click', actionBtn.onClick);
+      statusBanner.appendChild(btn);
+    }
+
+    statusBanner.hidden = false;
+  }
+
+  function clearBanner() {
+    statusBanner.hidden = true;
+    statusBanner.innerHTML = '';
+  }
+
+  function clearStoredDrafts() {
+    try {
+      localStorage.removeItem(LEGACY_DRAFT_STORAGE_KEY);
+    } catch (_) {}
+    try {
+      sessionStorage.removeItem(SESSION_DRAFT_STORAGE_KEY);
+    } catch (_) {}
+  }
+
+  function isDraftFinished(targetState) {
+    if (!targetState) return false;
+    if (targetState.isFinished === true || Boolean(targetState.id)) return true;
+    return Array.isArray(targetState.confirmedSteps) && targetState.confirmedSteps.length >= 8;
+  }
+
+  function hasMeaningfulProgress(targetState) {
+    if (!targetState) return false;
+    if (Array.isArray(targetState.confirmedSteps) && targetState.confirmedSteps.length > 0) return true;
+    return Boolean(
+      targetState.ugcMode
+      || String(targetState.ugcProduct || '').trim()
+      || String(targetState.ugcAudience || '').trim()
+      || String(targetState.ugcProblemMoment || '').trim()
+      || String(targetState.ugcVisualNotes || '').trim()
+      || String(targetState.title || '').trim()
+      || String(targetState.roughIdea || '').trim()
+      || String(targetState.seriesName || '').trim()
+      || String(targetState.outlineNotes || '').trim()
+      || String(targetState.customRules || '').trim()
+    );
+  }
+
+  function persistLocalDraft() {
+    // Always remove legacy localStorage draft so completed drafts never auto-restore across refreshes/sessions
+    try {
+      localStorage.removeItem(LEGACY_DRAFT_STORAGE_KEY);
+    } catch (_) {}
+    try {
+      if (isDraftFinished(state) || !hasMeaningfulProgress(state)) {
+        sessionStorage.removeItem(SESSION_DRAFT_STORAGE_KEY);
+      } else {
+        sessionStorage.setItem(SESSION_DRAFT_STORAGE_KEY, JSON.stringify(state));
+      }
+    } catch (_) {
+      // Ignore storage quota errors cleanly
+    }
+  }
+
+  function loadLocalDraft() {
+    // Discard any legacy localStorage draft from earlier versions
+    try {
+      localStorage.removeItem(LEGACY_DRAFT_STORAGE_KEY);
+    } catch (_) {}
+    try {
+      const raw = sessionStorage.getItem(SESSION_DRAFT_STORAGE_KEY);
+      if (!raw) return false;
+      const parsed = JSON.parse(raw);
+      const normalized = normalizeState(parsed);
+      if (isDraftFinished(normalized)) {
+        sessionStorage.removeItem(SESSION_DRAFT_STORAGE_KEY);
+        return false;
+      }
+      state = normalized;
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function normalizeState(raw) {
+    const base = createDefaultState();
+    const merged = { ...base, ...(raw || {}) };
+    merged.platforms = Array.isArray(raw && raw.platforms) ? raw.platforms : base.platforms;
+    merged.placements = Array.isArray(raw && raw.placements) ? raw.placements : base.placements;
+    merged.visualPresets = Array.isArray(raw && raw.visualPresets) ? raw.visualPresets : base.visualPresets;
+    merged.cast = Array.isArray(raw && raw.cast) && raw.cast.length ? raw.cast.map((c) => ({ ...createEmptyCast(), ...c })) : [createEmptyCast()];
+    merged.locations = Array.isArray(raw && raw.locations) && raw.locations.length ? raw.locations.map((l) => ({ ...createEmptyLocation(), ...l })) : [createEmptyLocation()];
+    if (Array.isArray(raw && raw.channelGuardrails)) {
+      merged.channelGuardrails = raw.channelGuardrails.length ? raw.channelGuardrails : ['None / Custom Only'];
+    } else if (raw && raw.wellnessGuardrails === true) {
+      merged.channelGuardrails = ['Health & Wellness'];
+    } else {
+      merged.channelGuardrails = [...base.channelGuardrails];
+    }
+    delete merged.wellnessGuardrails;
+    merged.ugcMode = Boolean((raw && raw.ugcMode === true) || merged.projectType === 'AI UGC Ad Producer');
+    merged.ugcProduct = String((raw && raw.ugcProduct) || '');
+    merged.ugcAudience = String((raw && raw.ugcAudience) || '');
+    merged.ugcProblemMoment = String((raw && raw.ugcProblemMoment) || '');
+    merged.ugcVisualSource = String((raw && raw.ugcVisualSource) || 'Product in hand');
+    merged.ugcVisualNotes = String((raw && raw.ugcVisualNotes) || '');
+    merged.variationIndex = Number(raw && raw.variationIndex) || 0;
+    merged.visitedSteps = Array.isArray(raw && raw.visitedSteps) && raw.visitedSteps.length
+      ? raw.visitedSteps.filter((n) => Number.isInteger(n) && n >= 1 && n <= 9)
+      : [1];
+    if (Array.isArray(raw && raw.confirmedSteps)) {
+      merged.confirmedSteps = raw.confirmedSteps.filter((n) => Number.isInteger(n) && n >= 1 && n <= 8);
+    } else if (raw && raw.id) {
+      merged.confirmedSteps = [1, 2, 3, 4, 5, 6, 7, 8].filter((s) => stepHasContent(s, merged));
+    } else {
+      merged.confirmedSteps = [];
+    }
+    return merged;
+  }
+
+  function updateSaveIndicator(text, saved) {
+    saveIndicator.textContent = text;
+    saveIndicator.classList.toggle('is-saved', Boolean(saved));
+  }
+
+  function toggleTextLine(stateKey, line, shouldInclude) {
+    const existing = String(state[stateKey] || '')
+      .split('\n')
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+    if (shouldInclude) {
+      if (!existing.includes(line)) existing.push(line);
+    } else {
+      const idx = existing.indexOf(line);
+      if (idx !== -1) existing.splice(idx, 1);
+    }
+    state[stateKey] = existing.join('\n');
+    const el = form.elements.namedItem(stateKey);
+    if (el) el.value = state[stateKey];
+  }
+
+  function syncToggleChipsFromTextarea(containerId, stateKey) {
+    const container = document.getElementById(containerId);
+    if (!container) return;
+    const text = String(state[stateKey] || '');
+    container.querySelectorAll('input[type="checkbox"]').forEach((cb) => {
+      cb.checked = text.includes(cb.value);
+    });
+  }
+
+  function suggestGuardrailsForPillar(pillarValue) {
+    switch (pillarValue) {
+      case 'Education / Explainers':
+        return ['Education / Explainer'];
+      case 'Finance / Productivity':
+        return ['Finance / Business'];
+      case 'Tech / Reviews':
+        return ['Product / UGC Ad'];
+      case 'Health & Wellness (50+)':
+        return ['Health & Wellness'];
+      case 'Custom / Freeform':
+        return ['None / Custom Only'];
+      default:
+        return ['General Creator / Storytelling'];
+    }
+  }
+
+  function initTopicPillars() {
+    if (!topicPillarGrid || !gen) return;
+    topicPillarGrid.innerHTML = '';
+
+    gen.TOPIC_PILLARS.forEach((pillar) => {
+      const card = document.createElement('label');
+      card.className = 'choice-card';
+
+      const radio = document.createElement('input');
+      radio.type = 'radio';
+      radio.name = 'topicPillar';
+      radio.value = pillar.value;
+      radio.addEventListener('change', () => {
+        state.topicPillar = pillar.value;
+        state.selectedTopicId = '';
+        if (!channelGuardrailsManual) {
+          state.channelGuardrails = suggestGuardrailsForPillar(pillar.value);
+          syncChannelGuardrailCheckboxes();
+        }
+        if (pillar.value === 'Custom / Freeform') {
+          const customPillarInput = document.getElementById('customTopicPillar');
+          if (customPillarInput) customPillarInput.focus();
+        }
+        renderSuggestedTopics();
+        checkCastGuardrails();
+        handleStateChanged(false, 4);
+      });
+
+      const titleSpan = document.createElement('span');
+      titleSpan.className = 'choice-title';
+      titleSpan.textContent = pillar.label || pillar.value;
+
+      const hintSpan = document.createElement('span');
+      hintSpan.className = 'choice-hint';
+      hintSpan.textContent = pillar.hint;
+
+      card.appendChild(radio);
+      card.appendChild(titleSpan);
+      card.appendChild(hintSpan);
+      topicPillarGrid.appendChild(card);
+    });
+  }
+
+  function syncUgcUi() {
+    const active = isUgcMode();
+    state.ugcMode = active;
+    if (ugcIntakePanel) ugcIntakePanel.hidden = !active;
+    if (ugcStep4Notice) ugcStep4Notice.hidden = !active;
+    if (ugcStep4Summary && active) {
+      const prod = String(state.ugcProduct || '').trim() || 'Add product details on Step 1';
+      const aud = String(state.ugcAudience || '').trim() || 'Target viewer open';
+      const vis = String(state.ugcVisualSource || 'Product in hand').trim();
+      ugcStep4Summary.textContent = `Product: ${prod.slice(0, 60)}${prod.length > 60 ? '...' : ''} | Viewer: ${aud.slice(0, 45)} | Screen: ${vis} (~3 spoken words/sec, facts only)`;
+    }
+  }
+
+  function syncFormFromState() {
+    const scalarFields = [
+      'customProjectType', 'ugcProduct', 'ugcAudience', 'ugcProblemMoment', 'ugcVisualNotes',
+      'packSlug', 'seriesName', 'episodeLabel', 'continuityNotes',
+      'customPlatform', 'primaryAspectRatio', 'secondaryAspectRatio', 'customAspectRatio', 'platformFormattingNotes',
+      'mainLength', 'shortLength', 'sceneCount', 'shotCount', 'pacingNotes',
+      'customTopicPillar', 'roughIdea', 'customHookStyle', 'title', 'coreConcept', 'openingHook', 'outlineNotes', 'closingCta',
+      'voiceStyle', 'visualVarietyPlan', 'brandingMusicNotes',
+      'disclosureNotes', 'customRules', 'flowNotes', 'reviewNotes'
+    ];
+    for (const key of scalarFields) {
+      const el = form.elements.namedItem(key);
+      if (el) el.value = state[key] ?? '';
+    }
+
+    const radioGroups = ['projectType', 'ugcVisualSource', 'platformBundle', 'lengthPreset', 'outlineMode', 'topicPillar', 'hookStyle', 'brandingPreset'];
+    for (const groupName of radioGroups) {
+      form.querySelectorAll(`input[name="${groupName}"]`).forEach((r) => {
+        r.checked = r.value === state[groupName];
+      });
+    }
+
+    form.querySelectorAll('input[name="platforms"]').forEach((cb) => {
+      cb.checked = state.platforms.includes(cb.value);
+    });
+    form.querySelectorAll('input[name="placements"]').forEach((cb) => {
+      cb.checked = state.placements.includes(cb.value);
+    });
+    form.querySelectorAll('input[name="visualPresets"]').forEach((cb) => {
+      cb.checked = state.visualPresets.includes(cb.value);
+    });
+    syncChannelGuardrailCheckboxes();
+
+    document.querySelectorAll('#seriesPresetChips .preset-chip').forEach((btn) => {
+      btn.classList.toggle('is-selected', btn.dataset.series === state.seriesName);
+    });
+    document.querySelectorAll('#episodePresetChips .preset-chip').forEach((btn) => {
+      btn.classList.toggle('is-selected', btn.dataset.episode === state.episodeLabel);
+    });
+    document.querySelectorAll('#voicePresetChips .preset-chip').forEach((btn) => {
+      btn.classList.toggle('is-selected', btn.dataset.voice === state.voiceStyle);
+    });
+    document.querySelectorAll('#ugcProductPresetChips .preset-chip').forEach((btn) => {
+      btn.classList.toggle('is-selected', btn.dataset.ugcProduct === state.ugcProduct);
+    });
+    document.querySelectorAll('#ugcAudiencePresetChips .preset-chip').forEach((btn) => {
+      btn.classList.toggle('is-selected', btn.dataset.ugcAudience === state.ugcAudience);
+    });
+    document.querySelectorAll('#ugcProblemPresetChips .preset-chip').forEach((btn) => {
+      btn.classList.toggle('is-selected', btn.dataset.ugcProblem === state.ugcProblemMoment);
+    });
+
+    syncToggleChipsFromTextarea('continuityPresetChips', 'continuityNotes');
+    syncToggleChipsFromTextarea('formatPresetChips', 'platformFormattingNotes');
+    syncToggleChipsFromTextarea('pacingPresetChips', 'pacingNotes');
+    syncToggleChipsFromTextarea('flowPresetChips', 'flowNotes');
+
+    const complianceBox = document.getElementById('compliancePresetChips');
+    if (complianceBox) {
+      const combinedCompliance = `${state.disclosureNotes}\n${state.customRules}`;
+      complianceBox.querySelectorAll('input[type="checkbox"]').forEach((cb) => {
+        cb.checked = combinedCompliance.includes(cb.value);
+      });
+    }
+
+    syncUgcUi();
+    renderSuggestedTopics();
+    renderCastList();
+    renderLocationsList();
+    checkCastGuardrails();
+    refreshDerivedUi();
+  }
+
+  function syncChannelGuardrailCheckboxes() {
+    const active = Array.isArray(state.channelGuardrails) && state.channelGuardrails.length
+      ? state.channelGuardrails
+      : ['None / Custom Only'];
+    form.querySelectorAll('input[name="channelGuardrails"]').forEach((cb) => {
+      cb.checked = active.includes(cb.value);
+    });
+  }
+
+  function readScalarsFromForm() {
+    const scalarFields = [
+      'customProjectType', 'ugcProduct', 'ugcAudience', 'ugcProblemMoment', 'ugcVisualNotes',
+      'packSlug', 'seriesName', 'episodeLabel', 'continuityNotes',
+      'customPlatform', 'primaryAspectRatio', 'secondaryAspectRatio', 'customAspectRatio', 'platformFormattingNotes',
+      'mainLength', 'shortLength', 'sceneCount', 'shotCount', 'pacingNotes',
+      'customTopicPillar', 'roughIdea', 'customHookStyle', 'title', 'coreConcept', 'openingHook', 'outlineNotes', 'closingCta',
+      'voiceStyle', 'visualVarietyPlan', 'brandingMusicNotes',
+      'disclosureNotes', 'customRules', 'flowNotes', 'reviewNotes'
+    ];
+    for (const key of scalarFields) {
+      const el = form.elements.namedItem(key);
+      if (el) state[key] = el.value;
+    }
+
+    const radioGroups = ['projectType', 'ugcVisualSource', 'platformBundle', 'lengthPreset', 'outlineMode', 'topicPillar', 'hookStyle', 'brandingPreset'];
+    for (const groupName of radioGroups) {
+      const checked = form.querySelector(`input[name="${groupName}"]:checked`);
+      if (checked) state[groupName] = checked.value;
+    }
+    state.ugcMode = state.projectType === 'AI UGC Ad Producer';
+
+    state.platforms = Array.from(form.querySelectorAll('input[name="platforms"]:checked')).map((el) => el.value);
+    state.placements = Array.from(form.querySelectorAll('input[name="placements"]:checked')).map((el) => el.value);
+    state.visualPresets = Array.from(form.querySelectorAll('input[name="visualPresets"]:checked')).map((el) => el.value);
+    const checkedGuardrails = Array.from(form.querySelectorAll('input[name="channelGuardrails"]:checked')).map((el) => el.value);
+    state.channelGuardrails = checkedGuardrails.length ? checkedGuardrails : ['None / Custom Only'];
+  }
+
+  function renderSuggestedTopics() {
+    if (!suggestedTopicGrid || !gen) return;
+    const pillar = state.topicPillar || 'Education / Explainers';
+    let items;
+    if (isUgcMode() && Array.isArray(gen.UGC_TOPIC_IDEAS) && gen.UGC_TOPIC_IDEAS.length && (pillar === 'Education / Explainers' || pillar === 'Tech / Reviews')) {
+      items = gen.UGC_TOPIC_IDEAS.slice(0, 2);
+    } else {
+      const relatedPillars = {
+        'Education / Explainers': ['Education / Explainers', 'Storytelling / History'],
+        'Tech / Reviews': ['Tech / Reviews', 'Finance / Productivity']
+      };
+      const allowed = relatedPillars[pillar] || [pillar];
+      const matching = gen.TOPIC_IDEAS.filter((t) => allowed.includes(t.pillar));
+      items = (matching.length ? matching : gen.TOPIC_IDEAS).slice(0, 2);
+    }
+
+    suggestedTopicGrid.innerHTML = '';
+    items.forEach((topic) => {
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = `topic-card${state.selectedTopicId === topic.id ? ' is-selected' : ''}`;
+      card.addEventListener('click', () => {
+        state.selectedTopicId = topic.id;
+        state.roughIdea = topic.roughIdea;
+        const ideaInput = document.getElementById('roughIdea');
+        if (ideaInput) ideaInput.value = topic.roughIdea;
+        renderSuggestedTopics();
+
+        if (state.outlineMode === 'auto') {
+          applyAutoOutline(false);
+        } else {
+          handleStateChanged(true, 4);
+        }
+      });
+
+      const tTitle = document.createElement('span');
+      tTitle.className = 'topic-card-title';
+      tTitle.textContent = topic.label;
+      const tDesc = document.createElement('span');
+      tDesc.className = 'topic-card-desc';
+      tDesc.textContent = topic.roughIdea;
+      card.appendChild(tTitle);
+      card.appendChild(tDesc);
+      suggestedTopicGrid.appendChild(card);
+    });
+  }
+
+  function initPresetBars() {
+    if (!gen) return;
+
+    if (castPresetBar) {
+      castPresetBar.innerHTML = '';
+      gen.CAST_PRESETS.forEach((preset) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'preset-chip';
+        btn.textContent = `+ ${preset.label}`;
+        btn.addEventListener('click', () => {
+          if (state.cast.length === 1 && isBlankCast(state.cast[0])) {
+            state.cast = [{ ...preset.item }];
+          } else {
+            state.cast.push({ ...preset.item });
+          }
+          renderCastList();
+          checkCastGuardrails();
+          handleStateChanged(false, 6);
+        });
+        castPresetBar.appendChild(btn);
+      });
+    }
+
+    if (locationPresetBar) {
+      locationPresetBar.innerHTML = '';
+      gen.LOCATION_PRESETS.forEach((preset) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'preset-chip';
+        btn.textContent = `+ ${preset.label}`;
+        btn.addEventListener('click', () => {
+          if (state.locations.length === 1 && isBlankLocation(state.locations[0])) {
+            state.locations = [{ ...preset.item }];
+          } else {
+            state.locations.push({ ...preset.item });
+          }
+          renderLocationsList();
+          handleStateChanged(false, 7);
+        });
+        locationPresetBar.appendChild(btn);
+      });
+    }
+  }
+
+  function applyAutoOutline(incrementVariation) {
+    if (!gen) return;
+    readScalarsFromForm();
+    if (incrementVariation) {
+      state.variationIndex = (Number(state.variationIndex) || 0) + 1;
+    }
+
+    const generated = gen.generatePackOutline(state, state.variationIndex);
+    state.title = generated.title;
+    if (!slugEditedManually) {
+      state.packSlug = generated.packSlug;
+    }
+    state.coreConcept = generated.coreConcept;
+    state.openingHook = generated.openingHook;
+    state.outlineNotes = generated.outlineNotes;
+    state.closingCta = generated.closingCta;
+    state.voiceStyle = generated.voiceStyle;
+    state.visualPresets = generated.visualPresets;
+    state.visualVarietyPlan = generated.visualVarietyPlan;
+    state.disclosureNotes = generated.disclosureNotes;
+    state.customRules = generated.customRules;
+    state.cast = generated.cast;
+    state.locations = generated.locations;
+    state.flowNotes = generated.flowNotes;
+    if (!String(state.platformFormattingNotes || '').trim()) {
+      state.platformFormattingNotes = generated.platformFormattingNotes;
+    }
+    if (isUgcMode() || !String(state.pacingNotes || '').trim() || state.pacingNotes === 'Balanced visual rhythm (5-7 sec per shot)') {
+      state.pacingNotes = generated.pacingNotes;
+    }
+
+    // Only confirm Step 4 (where auto-fill runs); Steps 5-8 remain unconfirmed until visited/confirmed by user
+    if (currentStep === 4 || viewMode === 'all') {
+      markStepConfirmed(4);
+    }
+
+    syncFormFromState();
+    persistLocalDraft();
+    updateSaveIndicator('Outline auto-filled locally', false);
+  }
+
+  function renderCastList() {
+    castListEl.innerHTML = '';
+    state.cast.forEach((item, index) => {
+      const block = document.createElement('div');
+      block.className = 'repeater-item';
+
+      const head = document.createElement('div');
+      head.className = 'repeater-head';
+      const title = document.createElement('h3');
+      title.className = 'repeater-title';
+      title.textContent = `Subject ${index + 1}`;
+      head.appendChild(title);
+
+      if (state.cast.length > 1) {
+        const removeBtn = document.createElement('button');
+        removeBtn.type = 'button';
+        removeBtn.className = 'btn-danger-ghost';
+        removeBtn.textContent = 'Remove';
+        removeBtn.addEventListener('click', () => {
+          state.cast.splice(index, 1);
+          renderCastList();
+          checkCastGuardrails();
+          handleStateChanged(false, 6);
+        });
+        head.appendChild(removeBtn);
+      }
+
+      block.appendChild(head);
+
+      block.appendChild(makeTextField('Name or subject', item.name, 'e.g. Main Host, Detective Clara, or Product Macro', (val) => {
+        state.cast[index].name = val;
+        checkCastGuardrails();
+        handleStateChanged(false, 6);
+      }));
+
+      block.appendChild(makeTextAreaField('Short visual note', item.appearance, 'Brief description of look, style, or visual focus', 2, (val) => {
+        state.cast[index].appearance = val;
+        checkCastGuardrails();
+        handleStateChanged(false, 6);
+      }));
+
+      const adv = document.createElement('details');
+      adv.className = 'item-advanced';
+      const advSummary = document.createElement('summary');
+      advSummary.textContent = 'Advanced details (optional)';
+      adv.appendChild(advSummary);
+
+      const advBody = document.createElement('div');
+      advBody.className = 'advanced-body';
+      advBody.appendChild(makeTextField('Subject role or type', item.subjectType, 'e.g. Lead presenter, Dialogue partner, Diagrams', (val) => {
+        state.cast[index].subjectType = val;
+        handleStateChanged(false, 6);
+      }, 'castTypeSuggestions'));
+
+      const gridBottom = document.createElement('div');
+      gridBottom.className = 'two-col';
+      gridBottom.appendChild(makeTextField('Wardrobe or framing', item.wardrobe, 'e.g. Casual solid top or tight close-up', (val) => {
+        state.cast[index].wardrobe = val;
+        checkCastGuardrails();
+        handleStateChanged(false, 6);
+      }));
+      gridBottom.appendChild(makeTextField('Voice or reference notes', item.voice, 'e.g. Conversational voice or reuse ep01 reference', (val) => {
+        state.cast[index].voice = val;
+        checkCastGuardrails();
+        handleStateChanged(false, 6);
+      }));
+      advBody.appendChild(gridBottom);
+      adv.appendChild(advBody);
+      block.appendChild(adv);
+
+      castListEl.appendChild(block);
+    });
+  }
+
+  function renderLocationsList() {
+    locationsListEl.innerHTML = '';
+    state.locations.forEach((loc, index) => {
+      const block = document.createElement('div');
+      block.className = 'repeater-item';
+
+      const head = document.createElement('div');
+      head.className = 'repeater-head';
+      const title = document.createElement('h3');
+      title.className = 'repeater-title';
+      title.textContent = `Location ${index + 1}`;
+      head.appendChild(title);
+
+      if (state.locations.length > 1) {
+        const removeBtn = document.createElement('button');
+        removeBtn.type = 'button';
+        removeBtn.className = 'btn-danger-ghost';
+        removeBtn.textContent = 'Remove';
+        removeBtn.addEventListener('click', () => {
+          state.locations.splice(index, 1);
+          renderLocationsList();
+          handleStateChanged(false, 7);
+        });
+        head.appendChild(removeBtn);
+      }
+
+      block.appendChild(head);
+
+      block.appendChild(makeTextField('Location name', loc.name, 'e.g. Sunlit Kitchen or Quiet Evening Street', (val) => {
+        state.locations[index].name = val;
+        handleStateChanged(false, 7);
+      }));
+
+      block.appendChild(makeTextAreaField('Short setting note', loc.environment, 'Brief description of the room, outdoor spot, or backdrop.', 2, (val) => {
+        state.locations[index].environment = val;
+        handleStateChanged(false, 7);
+      }));
+
+      const adv = document.createElement('details');
+      adv.className = 'item-advanced';
+      const advSummary = document.createElement('summary');
+      advSummary.textContent = 'Advanced details (optional)';
+      adv.appendChild(advSummary);
+
+      const advBody = document.createElement('div');
+      advBody.className = 'advanced-body';
+      advBody.appendChild(makeTextField('Lighting and time of day', loc.lighting, 'e.g. Soft window daylight or warm evening lamp', (val) => {
+        state.locations[index].lighting = val;
+        handleStateChanged(false, 7);
+      }));
+
+      const gridBottom = document.createElement('div');
+      gridBottom.className = 'two-col';
+      gridBottom.appendChild(makeTextField('Color palette and key props', loc.paletteProps, 'e.g. Warm wood, mug, notebook', (val) => {
+        state.locations[index].paletteProps = val;
+        handleStateChanged(false, 7);
+      }));
+      gridBottom.appendChild(makeTextField('Continuity lock notes', loc.continuityNotes, 'e.g. Keep prop placement consistent', (val) => {
+        state.locations[index].continuityNotes = val;
+        handleStateChanged(false, 7);
+      }));
+      advBody.appendChild(gridBottom);
+      adv.appendChild(advBody);
+      block.appendChild(adv);
+
+      locationsListEl.appendChild(block);
+    });
+  }
+
+  function makeTextField(labelText, value, placeholder, onInput, datalistId) {
+    const wrap = document.createElement('div');
+    wrap.className = 'field-group';
+    const label = document.createElement('label');
+    label.className = 'field-label';
+    label.textContent = labelText;
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.value = value || '';
+    input.placeholder = placeholder || '';
+    if (datalistId) input.setAttribute('list', datalistId);
+    input.addEventListener('input', () => onInput(input.value));
+    wrap.appendChild(label);
+    wrap.appendChild(input);
+    return wrap;
+  }
+
+  function makeTextAreaField(labelText, value, placeholder, rows, onInput) {
+    const wrap = document.createElement('div');
+    wrap.className = 'field-group';
+    const label = document.createElement('label');
+    label.className = 'field-label';
+    label.textContent = labelText;
+    const ta = document.createElement('textarea');
+    ta.rows = rows || 2;
+    ta.value = value || '';
+    ta.placeholder = placeholder || '';
+    ta.addEventListener('input', () => onInput(ta.value));
+    wrap.appendChild(label);
+    wrap.appendChild(ta);
+    return wrap;
+  }
+
+  function checkCastGuardrails() {
+    const healthGuardrailActive = (Array.isArray(state.channelGuardrails) && state.channelGuardrails.includes('Health & Wellness'))
+      || String(state.customRules || '').toLowerCase().includes('no fake ai doctor');
+    if (!healthGuardrailActive) {
+      castGuardrailWarning.hidden = true;
+      return;
+    }
+    const combined = state.cast
+      .map((c) => `${c.name} ${c.appearance} ${c.wardrobe} ${c.voice}`)
+      .join(' ')
+      .toLowerCase();
+    const flagged = /\b(dr\.?|doctor|physician|clinician|md|nurse|therapist|lab coat|stethoscope)\b/.test(combined);
+    if (flagged) {
+      castGuardrailWarning.textContent = 'Health & Wellness guardrail reminder: never create or present fake AI "doctor" or clinician personas giving medical advice.';
+      castGuardrailWarning.hidden = false;
+    } else {
+      castGuardrailWarning.hidden = true;
+    }
+  }
+
+  function markStepVisited(stepId) {
+    if (stepId < 1 || stepId > 9) return;
+    if (!Array.isArray(state.visitedSteps)) state.visitedSteps = [1];
+    if (!state.visitedSteps.includes(stepId)) state.visitedSteps.push(stepId);
+  }
+
+  function markStepConfirmed(stepId) {
+    if (stepId < 1 || stepId > 8) return;
+    markStepVisited(stepId);
+    if (!Array.isArray(state.confirmedSteps)) state.confirmedSteps = [];
+    if (!state.confirmedSteps.includes(stepId)) state.confirmedSteps.push(stepId);
+  }
+
+  function stepHasContent(stepId, targetState = state) {
+    switch (stepId) {
+      case 1:
+        if (isUgcMode(targetState)) {
+          return Boolean(
+            String(targetState.ugcProduct || '').trim()
+            || String(targetState.ugcAudience || '').trim()
+            || String(targetState.ugcProblemMoment || '').trim()
+            || String(targetState.seriesName || '').trim()
+          );
+        }
+        return Boolean((targetState.projectType || String(targetState.customProjectType || '').trim()) && (String(targetState.packSlug || '').trim() || String(targetState.seriesName || '').trim() || String(targetState.episodeLabel || '').trim()));
+      case 2:
+        return ((Array.isArray(targetState.platforms) && targetState.platforms.length > 0) || Boolean(String(targetState.customPlatform || '').trim())) && Boolean(targetState.primaryAspectRatio || String(targetState.customAspectRatio || '').trim());
+      case 3:
+        return Boolean(String(targetState.mainLength || '').trim() || targetState.shotCount);
+      case 4:
+        return Boolean(String(targetState.title || '').trim() && String(targetState.outlineNotes || '').trim());
+      case 5:
+        return Boolean((Array.isArray(targetState.channelGuardrails) && targetState.channelGuardrails.length > 0) || String(targetState.customRules || '').trim() || String(targetState.voiceStyle || '').trim() || String(targetState.visualVarietyPlan || '').trim() || (Array.isArray(targetState.visualPresets) && targetState.visualPresets.length > 0));
+      case 6:
+        return Array.isArray(targetState.cast) && targetState.cast.some((c) => String((c && c.name) || '').trim() || String((c && c.appearance) || '').trim());
+      case 7:
+        return Array.isArray(targetState.locations) && targetState.locations.some((l) => String((l && l.name) || '').trim() || String((l && l.environment) || '').trim());
+      case 8:
+        return Boolean(String(targetState.flowNotes || '').trim() || String(targetState.reviewNotes || '').trim());
+      case 9:
+        return Boolean(String(targetState.title || '').trim() && ((Array.isArray(targetState.platforms) && targetState.platforms.length > 0) || Boolean(String(targetState.customPlatform || '').trim())));
+      default:
+        return false;
+    }
+  }
+
+  function getStepCompletion(stepId) {
+    return Array.isArray(state.confirmedSteps) && state.confirmedSteps.includes(stepId);
+  }
+
+  function initStepNav() {
+    stepNav.innerHTML = '';
+    stepNavButtons.clear();
+
+    STEPS.forEach((step) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'step-nav-btn';
+      btn.addEventListener('click', () => {
+        if (viewMode === 'wizard') {
+          setCurrentStep(step.id);
+        } else {
+          const target = stepPanels.find((p) => Number(p.dataset.step) === step.id);
+          if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      });
+
+      const labelSpan = document.createElement('span');
+      labelSpan.textContent = step.label;
+      btn.appendChild(labelSpan);
+
+      const mark = document.createElement('span');
+      mark.className = 'step-nav-check';
+      mark.textContent = 'Done';
+      mark.hidden = true;
+      btn.appendChild(mark);
+
+      stepNav.appendChild(btn);
+      stepNavButtons.set(step.id, { btn, mark });
+    });
+  }
+
+  function renderStepNav() {
+    if (!stepNavButtons.size) initStepNav();
+    let completedCount = 0;
+
+    STEPS.forEach((step) => {
+      const done = step.id < 9 ? getStepCompletion(step.id) : false;
+      if (done) completedCount += 1;
+
+      const refs = stepNavButtons.get(step.id);
+      if (!refs) return;
+      refs.btn.classList.toggle('is-active', viewMode === 'wizard' && currentStep === step.id);
+      refs.mark.hidden = !done;
+    });
+
+    const pct = Math.round((completedCount / 8) * 100);
+    completionLabel.textContent = `${pct}% ready`;
+    if (viewMode === 'wizard') {
+      progressLabel.textContent = `Step ${currentStep} of ${STEPS.length}`;
+      progressFill.style.width = `${Math.round((currentStep / STEPS.length) * 100)}%`;
+    } else {
+      progressLabel.textContent = 'All sections open';
+      progressFill.style.width = `${Math.max(12, pct)}%`;
+    }
+  }
+
+  function renderReviewSection() {
+    const projectTypeDisplay = [state.projectType, state.customProjectType].filter((v) => String(v || '').trim()).join(' | ');
+    const platformsDisplay = [...state.platforms, state.customPlatform].filter((v) => String(v || '').trim()).join(', ');
+    const ratioDisplay = [state.primaryAspectRatio, state.customAspectRatio].filter((v) => String(v || '').trim()).join(' | ');
+    const pillarDisplay = [state.topicPillar, state.customTopicPillar].filter((v) => String(v || '').trim()).join(' | ');
+    const hookDisplay = [state.hookStyle, state.customHookStyle].filter((v) => String(v || '').trim()).join(' | ');
+
+    const checks = [
+      { label: 'Working video title', ok: Boolean(state.title.trim()) },
+      { label: 'Target platforms selected', ok: Boolean(platformsDisplay) },
+      { label: 'Aspect ratio locked', ok: Boolean(ratioDisplay) },
+      { label: 'Length & shot count set', ok: Boolean(state.mainLength.trim() || state.shotCount) },
+      { label: 'Concept & scene outline', ok: Boolean(state.outlineNotes.trim()) },
+      { label: 'Cast or visual subjects', ok: state.cast.some((c) => String((c && c.name) || '').trim() || String((c && c.appearance) || '').trim()) },
+      { label: 'Locations or settings', ok: state.locations.some((l) => String((l && l.name) || '').trim() || String((l && l.environment) || '').trim()) },
+      { label: 'Style & rules reviewed', ok: Boolean(state.voiceStyle.trim() || state.customRules.trim()) }
+    ];
+    if (isUgcMode()) {
+      checks.splice(1, 0, {
+        label: 'UGC product, viewer & problem moment',
+        ok: Boolean(String(state.ugcProduct || '').trim() && String(state.ugcAudience || '').trim() && String(state.ugcProblemMoment || '').trim())
+      });
+    }
+
+    readinessChecklist.innerHTML = '';
+    const checkTitle = document.createElement('p');
+    checkTitle.className = 'checklist-title';
+    checkTitle.textContent = 'Pack readiness check';
+    readinessChecklist.appendChild(checkTitle);
+
+    const checkGrid = document.createElement('div');
+    checkGrid.className = 'checklist-grid';
+    checks.forEach((chk) => {
+      const row = document.createElement('div');
+      row.className = chk.ok ? 'check-ok' : 'check-miss';
+      row.textContent = `${chk.ok ? '[Ready]' : '[Needs detail]'} ${chk.label}`;
+      checkGrid.appendChild(row);
+    });
+    readinessChecklist.appendChild(checkGrid);
+
+    const coreBlocks = [
+      {
+        heading: 'Project & Platforms',
+        rows: [
+          ['Project type & series', [projectTypeDisplay, state.seriesName].filter(Boolean).join(' | ') || '(Standalone)'],
+          ['Platforms & screen shape', `${platformsDisplay || '(None)'} (${ratioDisplay || 'Not specified'})`],
+          ['Length & shots', `${state.mainLength || '(unset)'} (${state.sceneCount || '?'} scenes, ${state.shotCount || '?'} shots)`]
+        ]
+      }
+    ];
+
+    if (isUgcMode()) {
+      const ugcScreenCombined = [state.ugcVisualSource || 'Product in hand', state.ugcVisualNotes]
+        .filter((v) => String(v || '').trim())
+        .join(' — ');
+      coreBlocks.push({
+        heading: 'AI UGC Ad Producer Intake',
+        rows: [
+          ['1. Product & what it does', state.ugcProduct || '(Not specified)'],
+          ['2. Target person / viewer', state.ugcAudience || '(Not specified)'],
+          ['3. Moment they feel the problem', state.ugcProblemMoment || '(Not specified)'],
+          ['4. What can be shown on screen', ugcScreenCombined || '(Not specified)']
+        ]
+      });
+    }
+
+    coreBlocks.push(
+      {
+        heading: 'Topic & Outline',
+        rows: [
+          ['Title', state.title || '(Untitled)'],
+          ['Outline', state.outlineNotes || '(Not specified)']
+        ]
+      },
+      {
+        heading: 'Style, Cast & Locations',
+        rows: [
+          ['Channel guardrails', (Array.isArray(state.channelGuardrails) && state.channelGuardrails.length ? state.channelGuardrails.join(', ') : 'None / Custom Only')],
+          ['Custom channel rules', state.customRules || '(None)'],
+          ['Voice & tone', state.voiceStyle || '(Not specified)'],
+          ['Cast & subjects', state.cast.map((c, i) => `${i + 1}. ${c.name || 'Unnamed'} - ${c.appearance || 'No details'}`).join('\n')],
+          ['Locations', state.locations.map((l, i) => `${i + 1}. ${l.name || 'Unnamed'} - ${l.environment || 'No details'}`).join('\n')]
+        ]
+      }
+    );
+
+    const advancedBlocks = [
+      {
+        heading: 'Advanced Details Included in PDF',
+        rows: [
+          ['Pack folder slug & episode', [state.packSlug || '(Auto on export)', state.episodeLabel].filter(Boolean).join(' | ')],
+          ['Series continuity notes', state.continuityNotes || '(None)'],
+          ['Placements & secondary ratio', [state.placements.join(', '), state.secondaryAspectRatio].filter(Boolean).join(' | ')],
+          ['Framing & captions', state.platformFormattingNotes || '(None)'],
+          ['Short cut & pacing', [state.shortLength || 'N/A', state.pacingNotes].filter(Boolean).join(' | ')],
+          ['Topic style, hook & CTA', [pillarDisplay, hookDisplay, state.openingHook, state.closingCta].filter(Boolean).join(' | ') || '(Not specified)'],
+          ['Visual plan & audio/branding', [state.visualVarietyPlan, state.brandingMusicNotes, state.disclosureNotes].filter(Boolean).join('\n') || '(None)'],
+          ['Flow & production notes', [state.flowNotes, state.reviewNotes].filter(Boolean).join('\n') || '(None)']
+        ]
+      }
+    ];
+
+    reviewPreview.innerHTML = '';
+    const appendBlocks = (container, blocks) => {
+      blocks.forEach((sec) => {
+        const secEl = document.createElement('div');
+        secEl.className = 'review-section';
+        const h3 = document.createElement('h3');
+        h3.textContent = sec.heading;
+        secEl.appendChild(h3);
+
+        sec.rows.forEach(([q, a]) => {
+          const kv = document.createElement('div');
+          kv.className = 'review-kv';
+          const qEl = document.createElement('div');
+          qEl.className = 'review-q';
+          qEl.textContent = q;
+          const aEl = document.createElement('div');
+          aEl.className = 'review-a';
+          aEl.textContent = a;
+          kv.appendChild(qEl);
+          kv.appendChild(aEl);
+          secEl.appendChild(kv);
+        });
+
+        container.appendChild(secEl);
+      });
+    };
+
+    appendBlocks(reviewPreview, coreBlocks);
+    const advPreview = document.createElement('details');
+    advPreview.className = 'advanced-details';
+    const advSummary = document.createElement('summary');
+    advSummary.textContent = 'Advanced details in PDF (optional preview)';
+    advPreview.appendChild(advSummary);
+    const advBody = document.createElement('div');
+    advBody.className = 'advanced-body';
+    appendBlocks(advBody, advancedBlocks);
+    advPreview.appendChild(advBody);
+    reviewPreview.appendChild(advPreview);
+  }
+
+  function updateLayoutVisibility() {
+    if (viewMode === 'wizard') {
+      stepPanels.forEach((panel) => {
+        panel.hidden = Number(panel.dataset.step) !== currentStep;
+      });
+      wizardFooter.hidden = false;
+      prevStepBtn.disabled = currentStep === 1;
+      nextStepBtn.textContent = currentStep === STEPS.length ? 'Finish & Download PDF' : 'Next step';
+      footerStepCounter.textContent = `Step ${currentStep} of ${STEPS.length}`;
+    } else {
+      stepPanels.forEach((panel) => {
+        panel.hidden = false;
+      });
+      wizardFooter.hidden = true;
+    }
+
+    if (viewMode === 'all' || currentStep === 9) {
+      renderReviewSection();
+    }
+    renderStepNav();
+  }
+
+  function setCurrentStep(stepId) {
+    currentStep = Math.max(1, Math.min(STEPS.length, stepId));
+    markStepVisited(currentStep);
+    persistLocalDraft();
+    updateLayoutVisibility();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function refreshDerivedUi() {
+    renderStepNav();
+    if (viewMode === 'all' || currentStep === 9) {
+      renderReviewSection();
+    }
+  }
+
+  function handleStateChanged(syncScalars = true, interactedStep = null) {
+    if (syncScalars) readScalarsFromForm();
+    if (!slugEditedManually && state.title) {
+      state.packSlug = slugify(state.title);
+      const slugInput = document.getElementById('packSlug');
+      if (slugInput && slugInput.value !== state.packSlug) {
+        slugInput.value = state.packSlug;
+      }
+    }
+    if (interactedStep >= 1 && interactedStep <= 8 && stepHasContent(interactedStep)) {
+      markStepConfirmed(interactedStep);
+    }
+    syncUgcUi();
+    persistLocalDraft();
+    updateSaveIndicator('Draft updated locally in browser', false);
+    refreshDerivedUi();
+  }
+
+  function makeTimestampIdSuffix() {
+    const d = new Date();
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+  }
+
+  function readBrowserSavedPacks() {
+    try {
+      const raw = localStorage.getItem(SAVED_PACKS_STORAGE_KEY);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function writeBrowserSavedPacks(records) {
+    localStorage.setItem(SAVED_PACKS_STORAGE_KEY, JSON.stringify(records));
+  }
+
+  function upsertBrowserSavedPack(payload) {
+    const nowIso = new Date().toISOString();
+    const list = readBrowserSavedPacks();
+    const existingId = payload && payload.id && /^[a-zA-Z0-9_-]{3,80}$/.test(String(payload.id)) ? String(payload.id) : null;
+    const slugSource = payload.packSlug || payload.title || 'video-pack';
+    const id = existingId || `${slugify(slugSource) || 'video-pack'}-${makeTimestampIdSuffix()}`;
+    const existingRecord = list.find((entry) => entry && entry.id === id);
+
+    const recordData = {
+      ...payload,
+      id,
+      createdAt: (existingRecord && existingRecord.createdAt) || payload.createdAt || nowIso,
+      updatedAt: nowIso
+    };
+
+    const summaryRecord = {
+      id,
+      title: recordData.title || 'Untitled Project Pack',
+      packSlug: recordData.packSlug || '',
+      projectType: recordData.projectType || '',
+      platforms: Array.isArray(recordData.platforms) ? recordData.platforms : [],
+      primaryAspectRatio: recordData.primaryAspectRatio || '',
+      createdAt: recordData.createdAt,
+      updatedAt: recordData.updatedAt,
+      data: recordData
+    };
+
+    const nextList = [summaryRecord, ...list.filter((entry) => entry && entry.id !== id)];
+    writeBrowserSavedPacks(nextList);
+    return summaryRecord;
+  }
+
+  function deleteBrowserSavedPack(id) {
+    const nextList = readBrowserSavedPacks().filter((entry) => entry && entry.id !== id);
+    writeBrowserSavedPacks(nextList);
+  }
+
+  async function detectStorageMode() {
+    try {
+      const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timer = controller ? window.setTimeout(() => controller.abort(), 1200) : null;
+      const res = await fetch('./api/health', controller ? { signal: controller.signal, cache: 'no-store' } : { cache: 'no-store' });
+      if (timer) window.clearTimeout(timer);
+      const contentType = (res.headers.get('content-type') || '').toLowerCase();
+      if (res.ok && contentType.includes('application/json')) {
+        const json = await res.json();
+        if (json && json.ok === true) {
+          storageMode = 'local-server';
+          if (savedModalSubtitle) {
+            savedModalSubtitle.textContent = 'Stored locally in your workspace folder as JSON, HTML, and PDF so you can reload, edit, or re-download anytime.';
+          }
+          return storageMode;
+        }
+      }
+    } catch (_) {
+      // Static standalone hosting cleanly uses per-visitor browser storage
+    }
+    storageMode = 'browser';
+    if (savedModalSubtitle) {
+      savedModalSubtitle.textContent = 'Stored privately in your browser on this device so you can reload, edit, or export PDF, Pack (.zip), or JSON anytime.';
+    }
+    return storageMode;
+  }
+
+  function triggerBlobDownload(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = filename;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  async function refreshSavedCount() {
+    if (storageMode === 'local-server') {
+      try {
+        const res = await fetch('./api/submissions', { cache: 'no-store' });
+        if (res.ok) {
+          const payload = await res.json();
+          const items = Array.isArray(payload.items) ? payload.items : [];
+          savedCountEl.textContent = String(items.length);
+          return items;
+        }
+      } catch (_) {
+        // Fallback to browser storage
+      }
+    }
+    const items = readBrowserSavedPacks()
+      .slice()
+      .sort((a, b) => String((b && b.updatedAt) || '').localeCompare(String((a && a.updatedAt) || '')));
+    savedCountEl.textContent = String(items.length);
+    return items;
+  }
+
+  async function saveLocally() {
+    readScalarsFromForm();
+    clearBanner();
+
+    if (storageMode === 'local-server') {
+      try {
+        const res = await fetch('./api/save', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(state)
+        });
+        const result = await res.json();
+        if (!res.ok || !result.ok) {
+          throw new Error(result.error || 'Failed to save locally');
+        }
+        state.id = result.id;
+        state.createdAt = result.data.createdAt;
+        state.updatedAt = result.data.updatedAt;
+        state.isFinished = true;
+        clearStoredDrafts();
+        updateSaveIndicator(`Saved locally (${result.id})`, true);
+        showBanner('success', `Saved locally to ${result.files.json} and ${result.files.pdf}. You can reload it anytime from Saved packs.`);
+        await refreshSavedCount();
+        return;
+      } catch (err) {
+        if (!String(err && err.message || '').includes('Failed to fetch')) {
+          showBanner('error', `Save failed: ${err.message}`);
+          return;
+        }
+        storageMode = 'browser';
+      }
+    }
+
+    try {
+      const saved = upsertBrowserSavedPack(state);
+      state.id = saved.id;
+      state.createdAt = saved.createdAt;
+      state.updatedAt = saved.updatedAt;
+      state.isFinished = true;
+      clearStoredDrafts();
+      updateSaveIndicator(`Saved in browser (${saved.id})`, true);
+      showBanner('success', 'Saved privately in your browser (Saved packs). Reload anytime or download PDF, Pack (.zip), or JSON.');
+      await refreshSavedCount();
+    } catch (err) {
+      showBanner('error', `Browser save failed: ${err.message}`);
+    }
+  }
+
+  async function downloadPdf() {
+    readScalarsFromForm();
+    clearBanner();
+
+    if (storageMode === 'local-server') {
+      try {
+        const res = await fetch('./api/pdf', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(state)
+        });
+        if (!res.ok) {
+          let message = 'Failed to generate PDF';
+          try {
+            const errJson = await res.json();
+            if (errJson.error) message = errJson.error;
+          } catch (_) {}
+          throw new Error(message);
+        }
+
+        const savedId = res.headers.get('X-Saved-Id');
+        const savedPdfPath = res.headers.get('X-Saved-Pdf-Path');
+        if (savedId) state.id = savedId;
+        state.updatedAt = new Date().toISOString();
+        state.isFinished = true;
+        clearStoredDrafts();
+
+        const blob = await res.blob();
+        const slug = slugify(state.packSlug || state.title || savedId || 'video-pack') || 'video-pack';
+        const filename = `${slug}-questionnaire.pdf`;
+        triggerBlobDownload(blob, filename);
+
+        updateSaveIndicator(`Saved & downloaded ${filename}`, true);
+        showBanner(
+          'success',
+          `Downloaded ${filename} and saved a local copy at ${savedPdfPath || 'your saved packs'}.`
+        );
+        await refreshSavedCount();
+        return;
+      } catch (err) {
+        if (!String(err && err.message || '').includes('Failed to fetch')) {
+          showBanner('error', `PDF export failed: ${err.message}`);
+          return;
+        }
+        storageMode = 'browser';
+      }
+    }
+
+    try {
+      if (!pdfClient || typeof pdfClient.generateQuestionnairePdfBytes !== 'function') {
+        throw new Error('Client PDF engine unavailable');
+      }
+      const saved = upsertBrowserSavedPack(state);
+      state.id = saved.id;
+      state.createdAt = saved.createdAt;
+      state.updatedAt = saved.updatedAt;
+      state.isFinished = true;
+      clearStoredDrafts();
+
+      const pdfBytes = pdfClient.generateQuestionnairePdfBytes(state);
+      const blob = new Blob([pdfBytes], { type: 'application/pdf' });
+      const slug = slugify(state.packSlug || state.title || saved.id || 'video-pack') || 'video-pack';
+      const filename = `${slug}-questionnaire.pdf`;
+      triggerBlobDownload(blob, filename);
+
+      updateSaveIndicator(`Downloaded ${filename}`, true);
+      showBanner('success', `Downloaded ${filename} and saved a copy in your browser Saved packs.`);
+      await refreshSavedCount();
+    } catch (err) {
+      showBanner('error', `PDF export failed: ${err.message}`);
+    }
+  }
+
+  function downloadPackZipForData(targetData) {
+    if (!packExporter || typeof packExporter.createPackZipBytes !== 'function') {
+      showBanner('error', 'Pack ZIP exporter unavailable.');
+      return;
+    }
+    try {
+      const result = packExporter.createPackZipBytes(targetData);
+      const blob = new Blob([result.bytes], { type: 'application/zip' });
+      triggerBlobDownload(blob, result.filename);
+      showBanner('success', `Downloaded ${result.filename} (${result.fileCount} files: README, cast, locations, scenes, shots.csv, and questionnaire.json).`);
+    } catch (err) {
+      showBanner('error', `Pack ZIP export failed: ${err.message}`);
+    }
+  }
+
+  function downloadPackZip() {
+    readScalarsFromForm();
+    clearBanner();
+    downloadPackZipForData(state);
+  }
+
+  function exportJsonFile() {
+    readScalarsFromForm();
+    const slug = slugify(state.packSlug || state.title || 'video-pack') || 'video-pack';
+    const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+    triggerBlobDownload(blob, `${slug}-questionnaire.json`);
+    showBanner('success', `Exported ${slug}-questionnaire.json.`);
+  }
+
+  async function openSavedModal() {
+    savedModal.hidden = false;
+    savedModal.setAttribute('aria-hidden', 'false');
+    savedListEl.innerHTML = '<p class="modal-subtitle">Loading saved questionnaires...</p>';
+
+    const items = await refreshSavedCount();
+    savedListEl.innerHTML = '';
+
+    if (!items || !items.length) {
+      const empty = document.createElement('p');
+      empty.className = 'modal-subtitle';
+      empty.textContent = 'No saved packs yet. Click "Save locally" or "Download PDF" to store one.';
+      savedListEl.appendChild(empty);
+      return;
+    }
+
+    items.forEach((item) => {
+      const row = document.createElement('div');
+      row.className = 'saved-row';
+
+      const info = document.createElement('div');
+      info.className = 'saved-info';
+      const title = document.createElement('h3');
+      title.textContent = item.title || item.id;
+      const meta = document.createElement('div');
+      meta.className = 'saved-meta';
+      const dateStr = item.updatedAt ? new Date(item.updatedAt).toLocaleString() : 'Saved';
+      const platformText = item.platforms && item.platforms.length ? item.platforms.join(', ') : 'No platforms';
+      meta.textContent = `${platformText} | ${item.primaryAspectRatio || 'Unspecified ratio'} | ${dateStr}`;
+      info.appendChild(title);
+      info.appendChild(meta);
+
+      const actions = document.createElement('div');
+      actions.className = 'saved-actions';
+
+      const loadBtn = document.createElement('button');
+      loadBtn.type = 'button';
+      loadBtn.className = 'btn-primary';
+      loadBtn.textContent = 'Load';
+      loadBtn.addEventListener('click', async () => {
+        try {
+          let loadedData = item.data || null;
+          if (storageMode === 'local-server') {
+            const res = await fetch(`./api/submissions/${encodeURIComponent(item.id)}`, { cache: 'no-store' });
+            const payload = await res.json();
+            if (!res.ok || !payload.ok) throw new Error(payload.error || 'Load failed');
+            loadedData = payload.data;
+          }
+          if (!loadedData) throw new Error('Saved pack data missing');
+          state = normalizeState(loadedData);
+          state.isFinished = true;
+          slugEditedManually = Boolean(state.packSlug);
+          clearStoredDrafts();
+          syncFormFromState();
+          closeSavedModal();
+          updateSaveIndicator(`Loaded ${item.id}`, true);
+          showBanner('success', `Loaded saved questionnaire "${state.title || item.id}" for editing.`);
+        } catch (err) {
+          showBanner('error', `Could not load saved pack: ${err.message}`);
+        }
+      });
+
+      const pdfBtn = document.createElement('button');
+      pdfBtn.type = 'button';
+      pdfBtn.className = 'btn-secondary';
+      pdfBtn.textContent = 'PDF';
+      pdfBtn.addEventListener('click', async () => {
+        try {
+          if (storageMode === 'local-server') {
+            const res = await fetch(`./api/submissions/${encodeURIComponent(item.id)}/pdf`);
+            if (!res.ok) throw new Error('PDF download failed');
+            const blob = await res.blob();
+            triggerBlobDownload(blob, `${item.id}-questionnaire.pdf`);
+            return;
+          }
+          if (!pdfClient || !item.data) throw new Error('Saved pack PDF unavailable');
+          const bytes = pdfClient.generateQuestionnairePdfBytes(item.data);
+          triggerBlobDownload(new Blob([bytes], { type: 'application/pdf' }), `${item.id}-questionnaire.pdf`);
+        } catch (err) {
+          showBanner('error', `Could not export PDF: ${err.message}`);
+        }
+      });
+
+      const zipBtn = document.createElement('button');
+      zipBtn.type = 'button';
+      zipBtn.className = 'btn-secondary';
+      zipBtn.textContent = 'ZIP';
+      zipBtn.addEventListener('click', async () => {
+        try {
+          let targetData = item.data || null;
+          if (storageMode === 'local-server' && !targetData) {
+            const res = await fetch(`./api/submissions/${encodeURIComponent(item.id)}`, { cache: 'no-store' });
+            const payload = await res.json();
+            if (res.ok && payload.ok) targetData = payload.data;
+          }
+          if (!targetData) throw new Error('Saved pack data unavailable');
+          downloadPackZipForData(targetData);
+        } catch (err) {
+          showBanner('error', `Could not export Pack (.zip): ${err.message}`);
+        }
+      });
+
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'btn-danger-ghost';
+      delBtn.textContent = 'Delete';
+      delBtn.addEventListener('click', async () => {
+        try {
+          if (storageMode === 'local-server') {
+            const res = await fetch(`./api/submissions/${encodeURIComponent(item.id)}`, { method: 'DELETE' });
+            if (!res.ok) throw new Error('Delete failed');
+          } else {
+            deleteBrowserSavedPack(item.id);
+          }
+          if (state.id === item.id) state.id = null;
+          await openSavedModal();
+        } catch (err) {
+          showBanner('error', `Delete failed: ${err.message}`);
+        }
+      });
+
+      actions.appendChild(loadBtn);
+      actions.appendChild(pdfBtn);
+      actions.appendChild(zipBtn);
+      actions.appendChild(delBtn);
+
+      row.appendChild(info);
+      row.appendChild(actions);
+      savedListEl.appendChild(row);
+    });
+  }
+
+  function closeSavedModal() {
+    savedModal.hidden = true;
+    savedModal.setAttribute('aria-hidden', 'true');
+  }
+
+  // Event bindings: Step 1 presets & AI UGC Ad Producer intake
+  document.getElementById('ugcProductPresetChips').addEventListener('click', (e) => {
+    const btn = e.target.closest('.preset-chip');
+    if (!btn) return;
+    state.ugcProduct = btn.dataset.ugcProduct || '';
+    const el = document.getElementById('ugcProduct');
+    if (el) {
+      el.value = state.ugcProduct;
+      el.focus();
+    }
+    syncFormFromState();
+    handleStateChanged(false, 1);
+  });
+
+  document.getElementById('ugcAudiencePresetChips').addEventListener('click', (e) => {
+    const btn = e.target.closest('.preset-chip');
+    if (!btn) return;
+    state.ugcAudience = btn.dataset.ugcAudience || '';
+    const el = document.getElementById('ugcAudience');
+    if (el) el.value = state.ugcAudience;
+    syncFormFromState();
+    handleStateChanged(false, 1);
+  });
+
+  document.getElementById('ugcProblemPresetChips').addEventListener('click', (e) => {
+    const btn = e.target.closest('.preset-chip');
+    if (!btn) return;
+    state.ugcProblemMoment = btn.dataset.ugcProblem || '';
+    const el = document.getElementById('ugcProblemMoment');
+    if (el) el.value = state.ugcProblemMoment;
+    syncFormFromState();
+    handleStateChanged(false, 1);
+  });
+
+  document.getElementById('ugcVisualSourceGrid').addEventListener('change', (e) => {
+    const radio = e.target.closest('input[name="ugcVisualSource"]');
+    if (!radio) return;
+    state.ugcVisualSource = radio.value;
+    if (radio.value === 'Custom visual source') {
+      const notes = document.getElementById('ugcVisualNotes');
+      if (notes) notes.focus();
+    }
+    syncUgcUi();
+    handleStateChanged(false, 1);
+  });
+
+  document.getElementById('editUgcIntakeBtn').addEventListener('click', () => {
+    if (viewMode === 'wizard') {
+      setCurrentStep(1);
+    }
+    const target = document.getElementById('ugcIntakePanel');
+    if (target && !target.hidden) {
+      target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+    const prod = document.getElementById('ugcProduct');
+    if (prod) prod.focus();
+  });
+
+  document.getElementById('seriesPresetChips').addEventListener('click', (e) => {
+    const btn = e.target.closest('.preset-chip');
+    if (!btn) return;
+    state.seriesName = btn.dataset.series || '';
+    document.getElementById('seriesName').value = state.seriesName;
+    syncFormFromState();
+    handleStateChanged(false, 1);
+  });
+
+  document.getElementById('episodePresetChips').addEventListener('click', (e) => {
+    const btn = e.target.closest('.preset-chip');
+    if (!btn) return;
+    state.episodeLabel = btn.dataset.episode || '';
+    document.getElementById('episodeLabel').value = state.episodeLabel;
+    syncFormFromState();
+    handleStateChanged(false, 1);
+  });
+
+  document.getElementById('continuityPresetChips').addEventListener('change', (e) => {
+    const cb = e.target.closest('input[type="checkbox"]');
+    if (!cb) return;
+    toggleTextLine('continuityNotes', cb.value, cb.checked);
+    handleStateChanged(false, 1);
+  });
+
+  // Event bindings: Step 2 bundles & formatting presets
+  document.getElementById('platformBundleGrid').addEventListener('change', (e) => {
+    const radio = e.target.closest('input[name="platformBundle"]');
+    if (!radio) return;
+    state.platformBundle = radio.value;
+    const bundle = PLATFORM_BUNDLES[radio.value];
+    if (bundle) {
+      state.platforms = [...bundle.platforms];
+      state.placements = [...bundle.placements];
+      state.primaryAspectRatio = bundle.primaryAspectRatio;
+      state.secondaryAspectRatio = bundle.secondaryAspectRatio;
+      syncFormFromState();
+    }
+    handleStateChanged(false, 2);
+  });
+
+  document.getElementById('formatPresetChips').addEventListener('change', (e) => {
+    const cb = e.target.closest('input[type="checkbox"]');
+    if (!cb) return;
+    toggleTextLine('platformFormattingNotes', cb.value, cb.checked);
+    handleStateChanged(false, 2);
+  });
+
+  // Event bindings: Step 3 length & pacing presets
+  document.getElementById('lengthPresetGrid').addEventListener('change', (e) => {
+    const radio = e.target.closest('input[name="lengthPreset"]');
+    if (!radio) return;
+    state.lengthPreset = radio.value;
+    const preset = LENGTH_PRESETS[radio.value];
+    if (preset) {
+      state.mainLength = preset.mainLength;
+      state.shortLength = preset.shortLength;
+      state.sceneCount = preset.sceneCount;
+      state.shotCount = preset.shotCount;
+      syncFormFromState();
+    }
+    handleStateChanged(false, 3);
+  });
+
+  document.getElementById('pacingPresetChips').addEventListener('change', (e) => {
+    const cb = e.target.closest('input[type="checkbox"]');
+    if (!cb) return;
+    toggleTextLine('pacingNotes', cb.value, cb.checked);
+    handleStateChanged(false, 3);
+  });
+
+  // Event bindings: Step 4 auto-generate & hook style
+  document.getElementById('autoGenerateBtn').addEventListener('click', () => {
+    state.outlineMode = 'auto';
+    applyAutoOutline(Boolean(state.title.trim()));
+    showBanner('success', 'Generated editable title, scene outline matching your shot count, style, cast, and locations. Customize any field below before exporting.');
+  });
+
+  document.querySelectorAll('input[name="hookStyle"]').forEach((radio) => {
+    radio.addEventListener('change', () => {
+      state.hookStyle = radio.value;
+      if (radio.value === 'Custom hook style') {
+        document.getElementById('customHookStyle').focus();
+      } else if (state.outlineMode === 'auto' && state.title.trim()) {
+        applyAutoOutline(false);
+      } else {
+        handleStateChanged(false, 4);
+      }
+    });
+  });
+
+  // Event bindings: Step 5 style, voice, guardrails, branding, compliance
+  document.getElementById('channelGuardrailGrid').addEventListener('change', (e) => {
+    const cb = e.target.closest('input[name="channelGuardrails"]');
+    if (!cb) return;
+    channelGuardrailsManual = true;
+
+    if (cb.value === 'None / Custom Only') {
+      if (cb.checked) {
+        state.channelGuardrails = ['None / Custom Only'];
+        syncChannelGuardrailCheckboxes();
+        document.getElementById('customRules').focus();
+      } else {
+        state.channelGuardrails = ['None / Custom Only'];
+        syncChannelGuardrailCheckboxes();
+      }
+    } else {
+      const selected = Array.from(form.querySelectorAll('input[name="channelGuardrails"]:checked'))
+        .map((el) => el.value)
+        .filter((val) => val !== 'None / Custom Only');
+      state.channelGuardrails = selected.length ? selected : ['None / Custom Only'];
+      syncChannelGuardrailCheckboxes();
+    }
+
+    checkCastGuardrails();
+    handleStateChanged(false, 5);
+  });
+
+  document.getElementById('voicePresetChips').addEventListener('click', (e) => {
+    const btn = e.target.closest('.preset-chip');
+    if (!btn) return;
+    state.voiceStyle = btn.dataset.voice || '';
+    document.getElementById('voiceStyle').value = state.voiceStyle;
+    syncFormFromState();
+    handleStateChanged(false, 5);
+  });
+
+  document.getElementById('visualPresetChips').addEventListener('change', () => {
+    readScalarsFromForm();
+    if (state.visualPresets.length) {
+      state.visualVarietyPlan = `Visual approach: ${state.visualPresets.join('; ')}.`;
+      document.getElementById('visualVarietyPlan').value = state.visualVarietyPlan;
+    }
+    handleStateChanged(false, 5);
+  });
+
+  document.getElementById('brandingPresetGrid').addEventListener('change', (e) => {
+    const radio = e.target.closest('input[name="brandingPreset"]');
+    if (!radio) return;
+    state.brandingPreset = radio.value;
+    if (radio.value === 'custom') {
+      document.getElementById('brandingMusicNotes').focus();
+    } else {
+      state.brandingMusicNotes = BRANDING_PRESETS[radio.value] || BRANDING_PRESETS.none;
+      document.getElementById('brandingMusicNotes').value = state.brandingMusicNotes;
+    }
+    handleStateChanged(false, 5);
+  });
+
+  document.getElementById('compliancePresetChips').addEventListener('change', (e) => {
+    const cb = e.target.closest('input[type="checkbox"]');
+    if (!cb) return;
+    toggleTextLine('disclosureNotes', cb.value, cb.checked);
+    handleStateChanged(false, 5);
+  });
+
+  // Event bindings: Step 6 & 7 quick custom subject/location creation
+  function addCustomCastFromInput() {
+    const input = document.getElementById('customCastNameInput');
+    const name = input.value.trim();
+    if (!name) {
+      input.focus();
+      return;
+    }
+    if (state.cast.length === 1 && isBlankCast(state.cast[0])) {
+      state.cast = [createEmptyCast(name)];
+    } else {
+      state.cast.push(createEmptyCast(name));
+    }
+    input.value = '';
+    renderCastList();
+    checkCastGuardrails();
+    handleStateChanged(false, 6);
+  }
+
+  function addCustomLocationFromInput() {
+    const input = document.getElementById('customLocationNameInput');
+    const name = input.value.trim();
+    if (!name) {
+      input.focus();
+      return;
+    }
+    if (state.locations.length === 1 && isBlankLocation(state.locations[0])) {
+      state.locations = [createEmptyLocation(name)];
+    } else {
+      state.locations.push(createEmptyLocation(name));
+    }
+    input.value = '';
+    renderLocationsList();
+    handleStateChanged(false, 7);
+  }
+
+  document.getElementById('addCustomCastBtn').addEventListener('click', addCustomCastFromInput);
+  document.getElementById('customCastNameInput').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      addCustomCastFromInput();
+    }
+  });
+
+  document.getElementById('addCustomLocationBtn').addEventListener('click', addCustomLocationFromInput);
+  document.getElementById('customLocationNameInput').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      addCustomLocationFromInput();
+    }
+  });
+
+  // Event bindings: Step 8 Flow & QA presets
+  document.getElementById('flowPresetChips').addEventListener('change', (e) => {
+    const cb = e.target.closest('input[type="checkbox"]');
+    if (!cb) return;
+    toggleTextLine('flowNotes', cb.value, cb.checked);
+    handleStateChanged(false, 8);
+  });
+
+  // Event bindings: Step 9 Regenerate button with undo
+  document.getElementById('regenerateReviewBtn').addEventListener('click', () => {
+    readScalarsFromForm();
+    undoRegenSnapshot = JSON.parse(JSON.stringify(state));
+    state.outlineMode = 'auto';
+    applyAutoOutline(true);
+    showBanner(
+      'success',
+      `Generated fresh outline variation #${state.variationIndex + 1}. Every field remains editable before downloading your PDF.`,
+      {
+        label: 'Undo regenerate',
+        onClick: () => {
+          if (!undoRegenSnapshot) return;
+          state = normalizeState(undoRegenSnapshot);
+          undoRegenSnapshot = null;
+          syncFormFromState();
+          persistLocalDraft();
+          showBanner('success', 'Restored your previous outline version.');
+        }
+      }
+    );
+  });
+
+  // Core form & layout bindings
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+  });
+
+  document.getElementById('roughIdea').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      document.getElementById('autoGenerateBtn').click();
+    }
+  });
+
+  document.getElementById('packSlug').addEventListener('input', (e) => {
+    slugEditedManually = Boolean(e.target.value.trim());
+  });
+
+  form.addEventListener('input', (e) => {
+    if (
+      e.target.closest('#castList')
+      || e.target.closest('#locationsList')
+      || e.target.id === 'customCastNameInput'
+      || e.target.id === 'customLocationNameInput'
+    ) {
+      return;
+    }
+    const panel = e.target.closest('.step-panel');
+    const stepNum = panel ? Number(panel.dataset.step) : null;
+    handleStateChanged(true, stepNum);
+  });
+
+  form.addEventListener('change', (e) => {
+    if (
+      e.target.closest('#castList')
+      || e.target.closest('#locationsList')
+      || e.target.closest('#continuityPresetChips')
+      || e.target.closest('#platformBundleGrid')
+      || e.target.closest('#formatPresetChips')
+      || e.target.closest('#lengthPresetGrid')
+      || e.target.closest('#pacingPresetChips')
+      || e.target.closest('#topicPillarGrid')
+      || e.target.closest('#channelGuardrailGrid')
+      || e.target.closest('#visualPresetChips')
+      || e.target.closest('#brandingPresetGrid')
+      || e.target.closest('#compliancePresetChips')
+      || e.target.closest('#flowPresetChips')
+    ) {
+      return;
+    }
+    if (e.target.name === 'projectType') {
+      const activeUgc = e.target.value === 'AI UGC Ad Producer';
+      state.ugcMode = activeUgc;
+      if (!channelGuardrailsManual) {
+        state.channelGuardrails = activeUgc ? ['Product / UGC Ad'] : suggestGuardrailsForPillar(state.topicPillar);
+        syncChannelGuardrailCheckboxes();
+      }
+      if (e.target.value === 'Custom / Freeform') {
+        const customPt = document.getElementById('customProjectType');
+        if (customPt) customPt.focus();
+      }
+      syncUgcUi();
+      renderSuggestedTopics();
+      checkCastGuardrails();
+    }
+    if (e.target.id === 'customRules') checkCastGuardrails();
+    if (e.target.name === 'platforms' || e.target.name === 'placements') {
+      state.platformBundle = 'custom';
+      const customRadio = form.querySelector('input[name="platformBundle"][value="custom"]');
+      if (customRadio) customRadio.checked = true;
+    }
+    const panel = e.target.closest('.step-panel');
+    const stepNum = panel ? Number(panel.dataset.step) : null;
+    handleStateChanged(true, stepNum);
+  });
+
+  document.querySelectorAll('input[name="viewMode"]').forEach((radio) => {
+    radio.addEventListener('change', (e) => {
+      viewMode = e.target.value;
+      updateLayoutVisibility();
+    });
+  });
+
+  document.getElementById('addCastBtn').addEventListener('click', () => {
+    state.cast.push(createEmptyCast());
+    renderCastList();
+    handleStateChanged(false, 6);
+  });
+
+  document.getElementById('addLocationBtn').addEventListener('click', () => {
+    state.locations.push(createEmptyLocation());
+    renderLocationsList();
+    handleStateChanged(false, 7);
+  });
+
+  prevStepBtn.addEventListener('click', () => {
+    if (currentStep > 1) setCurrentStep(currentStep - 1);
+  });
+
+  nextStepBtn.addEventListener('click', () => {
+    if (currentStep < STEPS.length) {
+      markStepConfirmed(currentStep);
+      setCurrentStep(currentStep + 1);
+    } else {
+      downloadPdf();
+    }
+  });
+
+  document.getElementById('saveLocalBtn').addEventListener('click', saveLocally);
+  document.getElementById('saveReviewBtn').addEventListener('click', saveLocally);
+  document.getElementById('downloadPdfTopBtn').addEventListener('click', downloadPdf);
+  document.getElementById('downloadPdfReviewBtn').addEventListener('click', downloadPdf);
+  document.getElementById('downloadPackZipBtn').addEventListener('click', downloadPackZip);
+  document.getElementById('exportJsonBtn').addEventListener('click', exportJsonFile);
+
+  document.getElementById('newDraftBtn').addEventListener('click', () => {
+    clearStoredDrafts();
+    state = createDefaultState();
+    slugEditedManually = false;
+    channelGuardrailsManual = false;
+    undoRegenSnapshot = null;
+    document.querySelectorAll('details.advanced-details, details.item-advanced').forEach((d) => {
+      d.open = false;
+    });
+    syncFormFromState();
+    clearBanner();
+    updateSaveIndicator('Started blank draft', false);
+    setCurrentStep(1);
+  });
+
+  document.getElementById('importJsonInput').addEventListener('change', (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(String(reader.result || '{}'));
+        state = normalizeState(parsed);
+        state.isFinished = Boolean(state.id || isDraftFinished(state));
+        slugEditedManually = Boolean(state.packSlug);
+        syncFormFromState();
+        persistLocalDraft();
+        showBanner('success', `Imported ${file.name}.`);
+        updateSaveIndicator('Imported draft', false);
+      } catch (err) {
+        showBanner('error', `Could not import JSON: ${err.message}`);
+      }
+      e.target.value = '';
+    };
+    reader.readAsText(file);
+  });
+
+  document.getElementById('openSavedBtn').addEventListener('click', openSavedModal);
+  document.getElementById('closeSavedBtn').addEventListener('click', closeSavedModal);
+  savedModal.addEventListener('click', (e) => {
+    if (e.target === savedModal) closeSavedModal();
+  });
+
+  // Initialize
+  initTheme();
+  initTopicPillars();
+  initPresetBars();
+  const restored = loadLocalDraft();
+  if (restored && state.packSlug) slugEditedManually = true;
+  syncFormFromState();
+  updateLayoutVisibility();
+  detectStorageMode().then(() => refreshSavedCount());
+  if (restored) {
+    updateSaveIndicator(state.id ? `Draft loaded (${state.id})` : 'Browser draft restored', Boolean(state.id));
+  }
+})();
