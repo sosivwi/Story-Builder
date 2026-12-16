@@ -268,7 +268,8 @@
           { q: 'Target Placements & Formats', a: placements },
           { q: 'Primary Aspect Ratio', a: primaryRatioText },
           { q: 'Secondary / Adapted Aspect Ratio', a: formatTextValue(data.secondaryAspectRatio, '(Single aspect ratio only)') },
-          { q: 'Vertical Safe-Framing & Captions Notes', a: formatTextValue(data.platformFormattingNotes) }
+          { q: 'Vertical Safe-Framing & Captions Notes', a: formatTextValue(data.platformFormattingNotes) },
+          { q: 'Spoken Line, Caption Timing & Title Callouts', a: formatTextValue(data.captionTimingNotes) }
         ]
       },
       {
@@ -278,7 +279,8 @@
           { q: 'Short-Form Cut Target Length', a: formatTextValue(data.shortLength, '(N/A)') },
           { q: 'Estimated Scene Count', a: formatTextValue(data.sceneCount) },
           { q: 'Target Shot Count', a: formatTextValue(data.shotCount) },
-          { q: 'Hook Timing & Pacing Notes', a: formatTextValue(data.pacingNotes) }
+          { q: 'Hook Timing & Pacing Notes', a: formatTextValue(data.pacingNotes) },
+          { q: 'Shot Pacing & Framing Rules', a: formatTextValue(data.shotFramingRules) }
         ]
       },
       {
@@ -306,8 +308,12 @@
           },
           { q: 'Custom Channel Rules', a: formatTextValue(data.customRules) },
           { q: 'Selected Visual Style Presets', a: formatTextValue(data.visualPresets, '(None selected)') },
+          { q: 'Art / Animation Medium', a: formatTextValue(data.visualMedium) },
+          { q: 'Line, Color, Lighting & Shadow Rules', a: formatTextValue(data.visualColorLighting) },
+          { q: 'Visual Integrity Guardrails', a: formatTextValue(data.visualGuardrails, '(None selected)') },
           { q: 'Visual Variety & Graphic Elements Plan', a: formatTextValue(data.visualVarietyPlan) },
           { q: 'Music, Watermark & End Card Request', a: formatTextValue(data.brandingMusicNotes, 'None requested (omit unrequested music/watermark/end card)') },
+          { q: 'SFX & Music Balance', a: formatTextValue(data.sfxMusicBalance) },
           { q: 'Synthetic-Media Disclosure & Accuracy Notes', a: formatTextValue(data.disclosureNotes) }
         ]
       },
@@ -324,18 +330,22 @@
       {
         title: '7. Cast & Visual Subjects',
         items: [
+          { q: 'Character / Reference Sheet Lock', a: formatTextValue(data.characterRefLock) },
           { q: 'Cast, Presenters & Visual Subjects', a: castText }
         ]
       },
       {
         title: '8. Locations & Settings',
         items: [
+          { q: 'Recurring Prop, Location & Vehicle Continuity', a: formatTextValue(data.recurringContinuityNotes) },
           { q: 'Locations, Lighting & Set Details', a: locationsText }
         ]
       },
       {
         title: '9. Production Notes & Optional Handoff',
         items: [
+          { q: 'Clip Audio Return Mode', a: formatTextValue(data.clipAudioMode, 'With audio (dialogue / ambient SFX)') },
+          { q: 'Scene-to-Scene Transition Notes', a: formatTextValue(data.sceneTransitionNotes) },
           { q: 'Flow Credit / Reference Notes', a: formatTextValue(data.flowNotes) },
           { q: 'Additional Pack / Revision Notes', a: formatTextValue(data.reviewNotes) },
           { q: 'Submission ID & Timestamp', a: `${formatTextValue(data.id, 'Standalone export')} | ${formatTextValue(data.updatedAt || new Date().toISOString())}` }

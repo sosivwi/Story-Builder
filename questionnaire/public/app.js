@@ -148,6 +148,8 @@
       openingHook: '',
       outlineNotes: '',
       closingCta: '',
+      captionTimingNotes: '',
+      shotFramingRules: '',
       channelGuardrails: ['Education / Explainer'],
       voiceStyle: '',
       voicePace: '',
@@ -156,12 +158,22 @@
       voiceDeliveryNotes: '',
       visualPresets: ['Dynamic B-roll + clean motion graphics'],
       visualVarietyPlan: '',
+      visualMedium: '',
+      visualColorLighting: '',
+      visualGuardrails: typeof document !== 'undefined'
+        ? Array.from(document.querySelectorAll('input[name="visualGuardrails"]')).filter((el) => el.defaultChecked).map((el) => el.value)
+        : [],
       brandingPreset: 'none',
       brandingMusicNotes: BRANDING_PRESETS.none,
+      sfxMusicBalance: '',
       disclosureNotes: 'Enable YouTube altered/synthetic content and Meta AI info disclosures where realistic AI visuals or voices are used',
       customRules: '',
       cast: [createEmptyCast()],
+      characterRefLock: '',
       locations: [createEmptyLocation()],
+      recurringContinuityNotes: '',
+      clipAudioMode: 'With audio (dialogue / ambient SFX)',
+      sceneTransitionNotes: '',
       flowNotes: 'Generate one scene at a time in Google Flow and pause to report credit usage.\nMatch target aspect ratio and attach cast/location references per shot.\nSkip existing clips in clips/ without altering original files.\nEdit copies only inside work/ and run full audio/video checks before export.',
       reviewNotes: '',
       visitedSteps: [1],
@@ -331,6 +343,14 @@
       || String(targetState.voiceEmotion || '').trim()
       || String(targetState.voiceAccentNotes || '').trim()
       || String(targetState.voiceDeliveryNotes || '').trim()
+      || String(targetState.captionTimingNotes || '').trim()
+      || String(targetState.shotFramingRules || '').trim()
+      || String(targetState.visualMedium || '').trim()
+      || String(targetState.visualColorLighting || '').trim()
+      || String(targetState.sfxMusicBalance || '').trim()
+      || String(targetState.characterRefLock || '').trim()
+      || String(targetState.recurringContinuityNotes || '').trim()
+      || String(targetState.sceneTransitionNotes || '').trim()
       || String(targetState.title || '').trim()
       || String(targetState.roughIdea || '').trim()
       || String(targetState.seriesName || '').trim()
@@ -403,6 +423,16 @@
     merged.voiceEmotion = String((raw && raw.voiceEmotion) || '');
     merged.voiceAccentNotes = String((raw && raw.voiceAccentNotes) || '');
     merged.voiceDeliveryNotes = String((raw && raw.voiceDeliveryNotes) || '');
+    merged.captionTimingNotes = String((raw && raw.captionTimingNotes) || '');
+    merged.shotFramingRules = String((raw && raw.shotFramingRules) || '');
+    merged.visualMedium = String((raw && raw.visualMedium) || '');
+    merged.visualColorLighting = String((raw && raw.visualColorLighting) || '');
+    merged.visualGuardrails = Array.isArray(raw && raw.visualGuardrails) ? raw.visualGuardrails : [...base.visualGuardrails];
+    merged.sfxMusicBalance = String((raw && raw.sfxMusicBalance) || '');
+    merged.characterRefLock = String((raw && raw.characterRefLock) || '');
+    merged.recurringContinuityNotes = String((raw && raw.recurringContinuityNotes) || '');
+    merged.clipAudioMode = String((raw && raw.clipAudioMode) || 'With audio (dialogue / ambient SFX)');
+    merged.sceneTransitionNotes = String((raw && raw.sceneTransitionNotes) || '');
     merged.variationIndex = Number(raw && raw.variationIndex) || 0;
     merged.visitedSteps = Array.isArray(raw && raw.visitedSteps) && raw.visitedSteps.length
       ? raw.visitedSteps.filter((n) => Number.isInteger(n) && n >= 1 && n <= 10)
@@ -525,19 +555,20 @@
     const scalarFields = [
       'customProjectType', 'ugcProduct', 'ugcAudience', 'ugcProblemMoment', 'ugcVisualNotes',
       'packSlug', 'seriesName', 'episodeLabel', 'continuityNotes',
-      'customPlatform', 'primaryAspectRatio', 'secondaryAspectRatio', 'customAspectRatio', 'platformFormattingNotes',
-      'mainLength', 'shortLength', 'sceneCount', 'shotCount', 'pacingNotes',
+      'customPlatform', 'primaryAspectRatio', 'secondaryAspectRatio', 'customAspectRatio', 'platformFormattingNotes', 'captionTimingNotes',
+      'mainLength', 'shortLength', 'sceneCount', 'shotCount', 'pacingNotes', 'shotFramingRules',
       'customTopicPillar', 'roughIdea', 'customHookStyle', 'title', 'coreConcept', 'openingHook', 'outlineNotes', 'closingCta',
       'voiceStyle', 'voicePace', 'voiceEmotion', 'voiceAccentNotes', 'voiceDeliveryNotes',
-      'visualVarietyPlan', 'brandingMusicNotes',
-      'disclosureNotes', 'customRules', 'flowNotes', 'reviewNotes'
+      'visualVarietyPlan', 'visualMedium', 'visualColorLighting', 'brandingMusicNotes', 'sfxMusicBalance',
+      'characterRefLock', 'recurringContinuityNotes',
+      'disclosureNotes', 'customRules', 'flowNotes', 'sceneTransitionNotes', 'reviewNotes'
     ];
     for (const key of scalarFields) {
       const el = form.elements.namedItem(key);
       if (el) el.value = state[key] ?? '';
     }
 
-    const radioGroups = ['projectType', 'ugcVisualSource', 'platformBundle', 'lengthPreset', 'outlineMode', 'topicPillar', 'hookStyle', 'brandingPreset'];
+    const radioGroups = ['projectType', 'ugcVisualSource', 'platformBundle', 'lengthPreset', 'outlineMode', 'topicPillar', 'hookStyle', 'brandingPreset', 'clipAudioMode'];
     for (const groupName of radioGroups) {
       form.querySelectorAll(`input[name="${groupName}"]`).forEach((r) => {
         r.checked = r.value === state[groupName];
@@ -552,6 +583,10 @@
     });
     form.querySelectorAll('input[name="visualPresets"]').forEach((cb) => {
       cb.checked = state.visualPresets.includes(cb.value);
+    });
+    const activeVisualGuardrails = Array.isArray(state.visualGuardrails) ? state.visualGuardrails : [];
+    form.querySelectorAll('input[name="visualGuardrails"]').forEach((cb) => {
+      cb.checked = activeVisualGuardrails.includes(cb.value);
     });
     syncChannelGuardrailCheckboxes();
 
@@ -573,6 +608,15 @@
     document.querySelectorAll('#voiceAccentChips .preset-chip').forEach((btn) => {
       btn.classList.toggle('is-selected', btn.dataset.voiceAccent === state.voiceAccentNotes);
     });
+    document.querySelectorAll('#visualMediumChips .preset-chip').forEach((btn) => {
+      btn.classList.toggle('is-selected', btn.dataset.visualMedium === state.visualMedium);
+    });
+    document.querySelectorAll('#sfxMusicBalanceChips .preset-chip').forEach((btn) => {
+      btn.classList.toggle('is-selected', btn.dataset.sfxBalance === state.sfxMusicBalance);
+    });
+    document.querySelectorAll('#charRefLockChips .preset-chip').forEach((btn) => {
+      btn.classList.toggle('is-selected', btn.dataset.charLock === state.characterRefLock);
+    });
     document.querySelectorAll('#ugcProductPresetChips .preset-chip').forEach((btn) => {
       btn.classList.toggle('is-selected', btn.dataset.ugcProduct === state.ugcProduct);
     });
@@ -585,8 +629,11 @@
 
     syncToggleChipsFromTextarea('continuityPresetChips', 'continuityNotes');
     syncToggleChipsFromTextarea('formatPresetChips', 'platformFormattingNotes');
+    syncToggleChipsFromTextarea('captionTimingChips', 'captionTimingNotes');
     syncToggleChipsFromTextarea('pacingPresetChips', 'pacingNotes');
+    syncToggleChipsFromTextarea('shotFramingRuleChips', 'shotFramingRules');
     syncToggleChipsFromTextarea('voiceDeliveryCueChips', 'voiceDeliveryNotes');
+    syncToggleChipsFromTextarea('recurringContinuityChips', 'recurringContinuityNotes');
     syncToggleChipsFromTextarea('flowPresetChips', 'flowNotes');
 
     const complianceBox = document.getElementById('compliancePresetChips');
@@ -618,19 +665,20 @@
     const scalarFields = [
       'customProjectType', 'ugcProduct', 'ugcAudience', 'ugcProblemMoment', 'ugcVisualNotes',
       'packSlug', 'seriesName', 'episodeLabel', 'continuityNotes',
-      'customPlatform', 'primaryAspectRatio', 'secondaryAspectRatio', 'customAspectRatio', 'platformFormattingNotes',
-      'mainLength', 'shortLength', 'sceneCount', 'shotCount', 'pacingNotes',
+      'customPlatform', 'primaryAspectRatio', 'secondaryAspectRatio', 'customAspectRatio', 'platformFormattingNotes', 'captionTimingNotes',
+      'mainLength', 'shortLength', 'sceneCount', 'shotCount', 'pacingNotes', 'shotFramingRules',
       'customTopicPillar', 'roughIdea', 'customHookStyle', 'title', 'coreConcept', 'openingHook', 'outlineNotes', 'closingCta',
       'voiceStyle', 'voicePace', 'voiceEmotion', 'voiceAccentNotes', 'voiceDeliveryNotes',
-      'visualVarietyPlan', 'brandingMusicNotes',
-      'disclosureNotes', 'customRules', 'flowNotes', 'reviewNotes'
+      'visualVarietyPlan', 'visualMedium', 'visualColorLighting', 'brandingMusicNotes', 'sfxMusicBalance',
+      'characterRefLock', 'recurringContinuityNotes',
+      'disclosureNotes', 'customRules', 'flowNotes', 'sceneTransitionNotes', 'reviewNotes'
     ];
     for (const key of scalarFields) {
       const el = form.elements.namedItem(key);
       if (el) state[key] = el.value;
     }
 
-    const radioGroups = ['projectType', 'ugcVisualSource', 'platformBundle', 'lengthPreset', 'outlineMode', 'topicPillar', 'hookStyle', 'brandingPreset'];
+    const radioGroups = ['projectType', 'ugcVisualSource', 'platformBundle', 'lengthPreset', 'outlineMode', 'topicPillar', 'hookStyle', 'brandingPreset', 'clipAudioMode'];
     for (const groupName of radioGroups) {
       const checked = form.querySelector(`input[name="${groupName}"]:checked`);
       if (checked) state[groupName] = checked.value;
@@ -640,6 +688,7 @@
     state.platforms = Array.from(form.querySelectorAll('input[name="platforms"]:checked')).map((el) => el.value);
     state.placements = Array.from(form.querySelectorAll('input[name="placements"]:checked')).map((el) => el.value);
     state.visualPresets = Array.from(form.querySelectorAll('input[name="visualPresets"]:checked')).map((el) => el.value);
+    state.visualGuardrails = Array.from(form.querySelectorAll('input[name="visualGuardrails"]:checked')).map((el) => el.value);
     const checkedGuardrails = Array.from(form.querySelectorAll('input[name="channelGuardrails"]:checked')).map((el) => el.value);
     state.channelGuardrails = checkedGuardrails.length ? checkedGuardrails : ['None / Custom Only'];
   }
@@ -777,6 +826,16 @@
     }
     if (isUgcMode() || !String(state.pacingNotes || '').trim() || state.pacingNotes === 'Balanced visual rhythm (5-7 sec per shot)') {
       state.pacingNotes = generated.pacingNotes;
+    }
+    const productionFields = [
+      'captionTimingNotes', 'shotFramingRules', 'visualMedium', 'visualColorLighting',
+      'sfxMusicBalance', 'characterRefLock', 'recurringContinuityNotes',
+      'clipAudioMode', 'sceneTransitionNotes'
+    ];
+    for (const key of productionFields) {
+      if (generated[key] && (incrementVariation || !String(state[key] || '').trim())) {
+        state[key] = generated[key];
+      }
     }
 
     // Only confirm Step 4 (where auto-fill runs); Steps 5-8 remain unconfirmed until visited/confirmed by user
@@ -1203,11 +1262,12 @@
           ['Pack folder slug & episode', [state.packSlug || '(Auto on export)', state.episodeLabel].filter(Boolean).join(' | ')],
           ['Series continuity notes', state.continuityNotes || '(None)'],
           ['Placements & secondary ratio', [state.placements.join(', '), state.secondaryAspectRatio].filter(Boolean).join(' | ')],
-          ['Framing & captions', state.platformFormattingNotes || '(None)'],
-          ['Short cut & pacing', [state.shortLength || 'N/A', state.pacingNotes].filter(Boolean).join(' | ')],
+          ['Framing & captions', [state.platformFormattingNotes, state.captionTimingNotes].filter(Boolean).join('\n') || '(None)'],
+          ['Short cut, pacing & framing rules', [state.shortLength || 'N/A', state.pacingNotes, state.shotFramingRules].filter(Boolean).join('\n')],
           ['Topic style, hook & CTA', [pillarDisplay, hookDisplay, state.openingHook, state.closingCta].filter(Boolean).join(' | ') || '(Not specified)'],
-          ['Visual plan & audio/branding', [state.visualVarietyPlan, state.brandingMusicNotes, state.disclosureNotes].filter(Boolean).join('\n') || '(None)'],
-          ['Flow & production notes', [state.flowNotes, state.reviewNotes].filter(Boolean).join('\n') || '(None)']
+          ['Visual style & audio balance', [state.visualMedium, state.visualColorLighting, Array.isArray(state.visualGuardrails) ? state.visualGuardrails.join(', ') : '', state.visualVarietyPlan, state.brandingMusicNotes, state.sfxMusicBalance, state.disclosureNotes].filter(Boolean).join('\n') || '(None)'],
+          ['Reference lock & recurring continuity', [state.characterRefLock, state.recurringContinuityNotes].filter(Boolean).join('\n') || '(None)'],
+          ['Flow, audio mode & transitions', [state.clipAudioMode, state.sceneTransitionNotes, state.flowNotes, state.reviewNotes].filter(Boolean).join('\n') || '(None)']
         ]
       }
     ];
@@ -2012,6 +2072,38 @@
     }
   });
 
+  function bindSingleChipGroup(containerId, dataKey, stateKey, inputId, stepNum) {
+    const el = document.getElementById(containerId);
+    if (!el) return;
+    el.addEventListener('click', (e) => {
+      const btn = e.target.closest('.preset-chip');
+      if (!btn) return;
+      state[stateKey] = btn.dataset[dataKey] || '';
+      const input = document.getElementById(inputId);
+      if (input) input.value = state[stateKey];
+      syncFormFromState();
+      handleStateChanged(false, stepNum);
+    });
+  }
+
+  function bindToggleChipGroup(containerId, fieldKey, stepNum) {
+    const el = document.getElementById(containerId);
+    if (!el) return;
+    el.addEventListener('change', (e) => {
+      const cb = e.target.closest('input[type="checkbox"]');
+      if (!cb) return;
+      toggleTextLine(fieldKey, cb.value, cb.checked);
+      handleStateChanged(false, stepNum);
+    });
+  }
+
+  bindToggleChipGroup('captionTimingChips', 'captionTimingNotes', 2);
+  bindToggleChipGroup('shotFramingRuleChips', 'shotFramingRules', 3);
+  bindSingleChipGroup('visualMediumChips', 'visualMedium', 'visualMedium', 'visualMedium', 5);
+  bindSingleChipGroup('sfxMusicBalanceChips', 'sfxBalance', 'sfxMusicBalance', 'sfxMusicBalance', 5);
+  bindSingleChipGroup('charRefLockChips', 'charLock', 'characterRefLock', 'characterRefLock', 7);
+  bindToggleChipGroup('recurringContinuityChips', 'recurringContinuityNotes', 8);
+
   // Event bindings: Step 9 Flow & QA presets
   document.getElementById('flowPresetChips').addEventListener('change', (e) => {
     const cb = e.target.closest('input[type="checkbox"]');
@@ -2080,14 +2172,17 @@
       || e.target.closest('#continuityPresetChips')
       || e.target.closest('#platformBundleGrid')
       || e.target.closest('#formatPresetChips')
+      || e.target.closest('#captionTimingChips')
       || e.target.closest('#lengthPresetGrid')
       || e.target.closest('#pacingPresetChips')
+      || e.target.closest('#shotFramingRuleChips')
       || e.target.closest('#topicPillarGrid')
       || e.target.closest('#channelGuardrailGrid')
       || e.target.closest('#visualPresetChips')
       || e.target.closest('#brandingPresetGrid')
       || e.target.closest('#compliancePresetChips')
       || e.target.closest('#voiceDeliveryCueChips')
+      || e.target.closest('#recurringContinuityChips')
       || e.target.closest('#flowPresetChips')
     ) {
       return;

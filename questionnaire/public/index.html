@@ -444,6 +444,25 @@
                 <label class="field-label" for="platformFormattingNotes">Framing and caption notes</label>
                 <textarea id="platformFormattingNotes" name="platformFormattingNotes" rows="2" placeholder="Custom subtitle, thumbnail, or crop notes."></textarea>
               </div>
+
+              <div class="field-group">
+                <label class="field-label" for="captionTimingNotes">Spoken line, caption chunk &amp; title callout rules</label>
+                <div class="chip-group ugc-chip-row" id="captionTimingChips">
+                  <label class="toggle-chip">
+                    <input type="checkbox" value="Use short caption chunks (2-5 words) synced directly to spoken line timing.">
+                    <span>Short 2-5 word chunks</span>
+                  </label>
+                  <label class="toggle-chip">
+                    <input type="checkbox" value="Keep title callouts brief and inside vertical safe margins.">
+                    <span>Brief title callouts</span>
+                  </label>
+                  <label class="toggle-chip">
+                    <input type="checkbox" value="Align caption entry and exit cleanly with word-level speech boundaries.">
+                    <span>Word-timed entry/exit</span>
+                  </label>
+                </div>
+                <textarea id="captionTimingNotes" name="captionTimingNotes" rows="2" placeholder="Caption timing, chunk length, and callout placement rules."></textarea>
+              </div>
             </div>
           </details>
         </article>
@@ -530,6 +549,29 @@
               <div class="field-group">
                 <label class="field-label" for="pacingNotes">Pacing notes</label>
                 <textarea id="pacingNotes" name="pacingNotes" rows="2" placeholder="Custom pacing or cut speed notes."></textarea>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="shotFramingRules">Shot pacing &amp; framing rules</label>
+                <div class="chip-group ugc-chip-row" id="shotFramingRuleChips">
+                  <label class="toggle-chip">
+                    <input type="checkbox" value="Use fast opening cuts (1.5-2.5s) in the first few seconds to hook attention.">
+                    <span>Fast opening cuts</span>
+                  </label>
+                  <label class="toggle-chip">
+                    <input type="checkbox" value="Vary shot sizes and camera angles (wide, medium, close-up) across consecutive cuts.">
+                    <span>Varied shot sizes &amp; angles</span>
+                  </label>
+                  <label class="toggle-chip">
+                    <input type="checkbox" value="Hold a slightly longer final payoff beat so the ending lands cleanly.">
+                    <span>Longer ending beat</span>
+                  </label>
+                  <label class="toggle-chip">
+                    <input type="checkbox" value="Trim clips early before late-clip morphing or motion drift begins.">
+                    <span>Trim before morphing drift</span>
+                  </label>
+                </div>
+                <textarea id="shotFramingRules" name="shotFramingRules" rows="2" placeholder="Opening cut cadence, shot size variety, ending beat hold, and clip trim thresholds."></textarea>
               </div>
             </div>
           </details>
@@ -748,6 +790,40 @@
               </div>
 
               <div class="field-group">
+                <label class="field-label" for="visualMedium">Art / animation medium</label>
+                <div class="chip-group ugc-chip-row" id="visualMediumChips">
+                  <button type="button" class="preset-chip" data-visual-medium="Natural live-action camera look">Live-action camera</button>
+                  <button type="button" class="preset-chip" data-visual-medium="2D stylized illustration &amp; animation">2D illustration</button>
+                  <button type="button" class="preset-chip" data-visual-medium="3D stylized animation">3D stylized</button>
+                  <button type="button" class="preset-chip" data-visual-medium="Mixed media &amp; clean motion graphics">Mixed media</button>
+                </div>
+                <input type="text" id="visualMedium" name="visualMedium" placeholder="Click a preset or specify art/animation medium">
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="visualColorLighting">Line, color, lighting &amp; shadow rules</label>
+                <textarea id="visualColorLighting" name="visualColorLighting" rows="2" placeholder="Describe line weight, color palette discipline, light direction, and shadow consistency."></textarea>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label">Visual integrity guardrails</label>
+                <div class="chip-group" id="visualGuardrailChips">
+                  <label class="toggle-chip">
+                    <input type="checkbox" name="visualGuardrails" value="No unrequested on-screen text baked into generated frames" checked>
+                    <span>No baked-in text</span>
+                  </label>
+                  <label class="toggle-chip">
+                    <input type="checkbox" name="visualGuardrails" value="No watermarks, logos, or corner badges" checked>
+                    <span>No watermarks</span>
+                  </label>
+                  <label class="toggle-chip">
+                    <input type="checkbox" name="visualGuardrails" value="Avoid limb/prop morphing and distortion across motion" checked>
+                    <span>No morphing drift</span>
+                  </label>
+                </div>
+              </div>
+
+              <div class="field-group">
                 <label class="field-label">Music, watermark, and end card</label>
                 <div class="choice-grid" id="brandingPresetGrid">
                   <label class="choice-card">
@@ -776,6 +852,16 @@
               <div class="field-group">
                 <label class="field-label" for="brandingMusicNotes">Audio &amp; branding notes</label>
                 <textarea id="brandingMusicNotes" name="brandingMusicNotes" rows="2" placeholder="Music mood or overlay details."></textarea>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="sfxMusicBalance">SFX &amp; music balance</label>
+                <div class="chip-group ugc-chip-row" id="sfxMusicBalanceChips">
+                  <button type="button" class="preset-chip" data-sfx-balance="Voice clearly forward; music ducked softly underneath (-18 to -24 dB) with light ambient SFX">Speech forward + ducked music</button>
+                  <button type="button" class="preset-chip" data-sfx-balance="Grounded visual action SFX only; zero competing background music during speech">Targeted SFX, minimal music</button>
+                  <button type="button" class="preset-chip" data-sfx-balance="Balanced music bed with clean transition swells between scenes">Balanced music + swells</button>
+                </div>
+                <input type="text" id="sfxMusicBalance" name="sfxMusicBalance" placeholder="Click a preset or describe dialogue, SFX, and music levels">
               </div>
 
               <div class="field-group">
@@ -912,6 +998,16 @@
             <option value="Everyday 50+ presenter">
           </datalist>
 
+          <div class="field-group">
+            <label class="field-label" for="characterRefLock">Character / reference sheet lock</label>
+            <div class="chip-group ugc-chip-row" id="charRefLockChips">
+              <button type="button" class="preset-chip" data-char-lock="Lock one master character/subject reference sheet across every scene and angle">Lock master sheet</button>
+              <button type="button" class="preset-chip" data-char-lock="Match exact proportions, facial features, and outfit across all shots">Match face &amp; outfit</button>
+              <button type="button" class="preset-chip" data-char-lock="Use clean multi-angle turnaround references before generating video motion">Multi-angle turnaround lock</button>
+            </div>
+            <input type="text" id="characterRefLock" name="characterRefLock" placeholder="Reference sheet lock instructions across scenes">
+          </div>
+
           <div class="warning-box" id="castGuardrailWarning" hidden></div>
           <div class="repeater-list" id="castList"></div>
         </article>
@@ -939,6 +1035,25 @@
               <input type="text" id="customLocationNameInput" placeholder="e.g. Neon Diner, 1920s Train Cabin, Pottery Studio">
               <button type="button" class="btn-secondary" id="addCustomLocationBtn">Add custom</button>
             </div>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label" for="recurringContinuityNotes">Recurring prop, location &amp; vehicle continuity notes</label>
+            <div class="chip-group ugc-chip-row" id="recurringContinuityChips">
+              <label class="toggle-chip">
+                <input type="checkbox" value="Keep recurring hero props identical in shape, color, and placement across cuts.">
+                <span>Lock recurring props</span>
+              </label>
+              <label class="toggle-chip">
+                <input type="checkbox" value="Keep vehicle model, color, and key details consistent across every shot.">
+                <span>Lock vehicle continuity</span>
+              </label>
+              <label class="toggle-chip">
+                <input type="checkbox" value="Preserve background landmarks and light direction throughout each location.">
+                <span>Lock location &amp; light</span>
+              </label>
+            </div>
+            <textarea id="recurringContinuityNotes" name="recurringContinuityNotes" rows="2" placeholder="Shared prop, location landmark, or vehicle continuity details across scenes."></textarea>
           </div>
 
           <div class="repeater-list" id="locationsList"></div>
@@ -970,7 +1085,36 @@
                 <input type="checkbox" value="Edit copies only inside work/ and run full audio/video checks before export." checked>
                 <span>Edit in work/ + full QA</span>
               </label>
+              <label class="toggle-chip">
+                <input type="checkbox" value="Batch-generate and approve still frames before spending video credits.">
+                <span>Batch stills before video</span>
+              </label>
+              <label class="toggle-chip">
+                <input type="checkbox" value="Pass strictly one start frame per clip generation request.">
+                <span>1 start frame per clip</span>
+              </label>
             </div>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label">Clip audio return mode</label>
+            <div class="choice-grid" id="clipAudioModeGrid" role="radiogroup" aria-label="Clip audio return mode">
+              <label class="choice-card">
+                <input type="radio" name="clipAudioMode" value="With audio (dialogue / ambient SFX)" checked>
+                <span class="choice-title">Return clips with audio</span>
+                <span class="choice-hint">Keep generated dialogue or ambient sound attached per clip.</span>
+              </label>
+              <label class="choice-card">
+                <input type="radio" name="clipAudioMode" value="Silent clips only (add voice/SFX in edit)">
+                <span class="choice-title">Return silent clips only</span>
+                <span class="choice-hint">Mute or omit clip audio to layer narration and SFX cleanly in edit.</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label" for="sceneTransitionNotes">Scene-to-scene transition notes</label>
+            <textarea id="sceneTransitionNotes" name="sceneTransitionNotes" rows="2" placeholder="How scenes cut, bridge, or transition visually and sonically (e.g. clean hard cuts, ambient audio L-cut, wipe)."></textarea>
           </div>
 
           <div class="field-group">

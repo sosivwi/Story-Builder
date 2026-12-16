@@ -724,7 +724,16 @@
       locations: ugcLocations,
       flowNotes,
       platformFormattingNotes: `UGC safe framing for ${platformsSummary}: keep creator face, hands/product, and captions inside 9:16 center safe area.`,
-      pacingNotes: `UGC voice-note pacing: ~3 spoken words/sec (~${totalWordBudget} words over ~${totalSec}s; ~${wordsPerShot} words per ${secPerShot}s shot).`
+      captionTimingNotes: 'Keep spoken lines synced to crisp 2-4 word caption chunks inside the center safe zone; place any short title callout in the opening 2 seconds.',
+      pacingNotes: `UGC voice-note pacing: ~3 spoken words/sec (~${totalWordBudget} words over ~${totalSec}s; ~${wordsPerShot} words per ${secPerShot}s shot).`,
+      shotFramingRules: 'Use punchy opening cuts (1.5-2.5s), vary handheld shot sizes/angles across beats, allow a calmer ending beat, and trim clips before morphing drift.',
+      visualMedium: 'Natural handheld phone camera footage (everyday realism)',
+      visualColorLighting: 'Soft natural window light, true-to-life skin and object color, and clean frames free of artificial filters, text, or watermarks.',
+      sfxMusicBalance: 'Keep voice-note speech forward and clear; use minimal natural room tone unless background music is provided.',
+      characterRefLock: 'Lock presenter appearance and product packaging details against saved reference frames across every cut.',
+      recurringContinuityNotes: 'Keep room background, clothing, props, and product label orientation consistent across all shots.',
+      clipAudioMode: 'With audio (dialogue / ambient SFX)',
+      sceneTransitionNotes: 'Cut cleanly on natural breath pauses between beats for an authentic single-creator flow.'
     };
   }
 
@@ -875,7 +884,16 @@
       locations,
       flowNotes,
       platformFormattingNotes,
-      pacingNotes
+      captionTimingNotes: 'Sync spoken lines to 2-4 word readable caption chunks and brief title callouts inside safe margins.',
+      pacingNotes,
+      shotFramingRules: 'Open with fast 1.5-2.5s cuts, vary shot sizes and camera angles between cuts, hold a longer ending beat, and trim tails before morphing drift.',
+      visualMedium: 'Clean grounded visual medium matched to the genre and target format',
+      visualColorLighting: 'Consistent palette, line/detail clarity, lighting direction, and shadows across cuts; zero baked-in text, watermarks, or morphing drift.',
+      sfxMusicBalance: 'Keep dialogue and voiceover cleanly forward; tuck SFX accents and underscore underneath so speech stays clear.',
+      characterRefLock: 'Lock cast appearance and key subject proportions using saved reference sheets before rendering video.',
+      recurringContinuityNotes: 'Maintain consistent props, vehicles, signage, and location geometry from scene to scene.',
+      clipAudioMode: 'With audio (dialogue / ambient SFX)',
+      sceneTransitionNotes: 'Use clean audio-led straight cuts or brief visual bridges matching each scene shift.'
     };
   }
 
