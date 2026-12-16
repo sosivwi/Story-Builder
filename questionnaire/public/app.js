@@ -147,6 +147,8 @@
       targetDurationSeconds: 120,
       maxClipPreset: 'omni-15',
       maxClipSeconds: 15,
+      minClipCount: 8,
+      clipDurationBreakdown: '20 x 6s = 120s',
       shortLength: '45 secs',
       sceneCount: '4',
       shotCount: '20',
@@ -306,6 +308,7 @@
   const ugcStep4Summary = document.getElementById('ugcStep4Summary');
   const clipMathHeadline = document.getElementById('clipMathHeadline');
   const clipMathDetails = document.getElementById('clipMathDetails');
+  const clipMathBreakdown = document.getElementById('clipMathBreakdown');
   const savedModalSubtitle = document.getElementById('savedModalSubtitle');
 
   const stepNavButtons = new Map();
@@ -469,8 +472,15 @@
     const normPlan = gen && typeof gen.computeClipPlan === 'function'
       ? gen.computeClipPlan(merged.mainLength, merged.sceneCount, merged.shotCount, merged.maxClipSeconds)
       : null;
-    if (normPlan && Number(merged.shotCount || 0) < normPlan.minClipsNeeded) {
-      merged.shotCount = String(normPlan.clipCount);
+    if (normPlan) {
+      if (Number(merged.shotCount || 0) < normPlan.minClipsNeeded) {
+        merged.shotCount = String(normPlan.clipCount);
+      }
+      merged.minClipCount = normPlan.minClipsNeeded;
+      merged.clipDurationBreakdown = normPlan.breakdown;
+    } else {
+      merged.minClipCount = Math.max(1, Math.ceil((Number(merged.targetDurationSeconds) || 120) / merged.maxClipSeconds));
+      merged.clipDurationBreakdown = String((raw && raw.clipDurationBreakdown) || '');
     }
     merged.voiceGender = String((raw && raw.voiceGender) || 'Open / Either');
     merged.voiceStyle = String((raw && raw.voiceStyle) || '');
@@ -640,6 +650,8 @@
     }
     state.shotCount = String(Math.min(300, nextShots));
     const plan = gen.computeClipPlan(state.mainLength, state.sceneCount, state.shotCount, state.maxClipSeconds);
+    state.minClipCount = plan.minClipsNeeded;
+    state.clipDurationBreakdown = plan.breakdown;
     const shotEl = document.getElementById('shotCount');
     if (shotEl && shotEl.value !== state.shotCount) shotEl.value = state.shotCount;
     return plan;
@@ -648,9 +660,14 @@
   function updateClipMathSummary() {
     if (!clipMathHeadline || !clipMathDetails || !gen || typeof gen.computeClipPlan !== 'function') return;
     const plan = gen.computeClipPlan(state.mainLength, state.sceneCount, state.shotCount, state.maxClipSeconds);
+    state.minClipCount = plan.minClipsNeeded;
+    state.clipDurationBreakdown = plan.breakdown;
     const modelLabel = getMaxClipModelLabel(plan.maxClipSeconds, state.maxClipPreset);
     clipMathHeadline.textContent = `Clip plan: ${plan.clipCount} clips across ${plan.scenes} scenes (${plan.rangeLabel} · ${plan.totalSeconds}s total)`;
-    clipMathDetails.textContent = `Max clip ceiling: ${modelLabel} — clips may be shorter based on pacing (minimum ${plan.minClipsNeeded} clips needed). Sum = ${plan.totalSeconds}s (no clip exceeds ${plan.maxClipSeconds}s).`;
+    clipMathDetails.textContent = `Max clip ceiling: ${modelLabel} · Minimum clips needed: ceil(${plan.totalSeconds}s / ${plan.maxClipSeconds}s) = ${plan.minClipsNeeded}`;
+    if (clipMathBreakdown) {
+      clipMathBreakdown.textContent = `Per-clip breakdown: ${plan.breakdown} (flexible <= ${plan.maxClipSeconds}s clips)`;
+    }
   }
 
   function syncFormFromState() {
@@ -802,6 +819,11 @@
     if (gen && typeof gen.parseDurationSeconds === 'function') {
       state.maxClipSeconds = gen.clampMaxClipSeconds(state.maxClipSeconds);
       state.targetDurationSeconds = gen.parseDurationSeconds(state.mainLength, state.sceneCount, state.shotCount);
+      if (typeof gen.computeClipPlan === 'function') {
+        const plan = gen.computeClipPlan(state.mainLength, state.sceneCount, state.shotCount, state.maxClipSeconds);
+        state.minClipCount = plan.minClipsNeeded;
+        state.clipDurationBreakdown = plan.breakdown;
+      }
     }
   }
 
@@ -944,6 +966,12 @@
     }
     if (generated.maxClipSeconds) {
       state.maxClipSeconds = generated.maxClipSeconds;
+    }
+    if (generated.minClipCount) {
+      state.minClipCount = generated.minClipCount;
+    }
+    if (generated.clipDurationBreakdown) {
+      state.clipDurationBreakdown = generated.clipDurationBreakdown;
     }
     if (generated.shotCount) {
       state.shotCount = generated.shotCount;
@@ -1345,7 +1373,7 @@
                 ? gen.computeClipPlan(state.mainLength, state.sceneCount, state.shotCount, state.maxClipSeconds)
                 : null;
               if (!plan) return `${state.mainLength || '(unset)'} (${state.sceneCount || '?'} scenes, ${state.shotCount || '?'} shots)`;
-              return `${state.mainLength || `${plan.totalSeconds}s`} (${plan.totalSeconds}s target · ${plan.clipCount} flexible clips across ${plan.scenes} scenes at ${plan.rangeLabel} · <= ${plan.maxClipSeconds}s ceiling [${getMaxClipModelLabel(plan.maxClipSeconds, state.maxClipPreset)}], min ${plan.minClipsNeeded} clips)`;
+              return `${state.mainLength || `${plan.totalSeconds}s`} (${plan.totalSeconds}s target · ${plan.clipCount} flexible clips across ${plan.scenes} scenes: ${plan.breakdown} · <= ${plan.maxClipSeconds}s ceiling [${getMaxClipModelLabel(plan.maxClipSeconds, state.maxClipPreset)}], min ${plan.minClipsNeeded} clips)`;
             })()
           ]
         ]
@@ -1633,6 +1661,8 @@
 
   async function saveLocally() {
     readScalarsFromForm();
+    enforceDurationAndClipPlan(false);
+    syncFormFromState();
     clearBanner();
 
     if (storageMode === 'local-server') {
@@ -1681,6 +1711,8 @@
 
   async function downloadPdf() {
     readScalarsFromForm();
+    enforceDurationAndClipPlan(false);
+    syncFormFromState();
     clearBanner();
 
     if (storageMode === 'local-server') {
@@ -1769,12 +1801,16 @@
 
   function downloadPackZip() {
     readScalarsFromForm();
+    enforceDurationAndClipPlan(false);
+    syncFormFromState();
     clearBanner();
     downloadPackZipForData(state);
   }
 
   function exportJsonFile() {
     readScalarsFromForm();
+    enforceDurationAndClipPlan(false);
+    syncFormFromState();
     const slug = slugify(state.packSlug || state.title || 'video-pack') || 'video-pack';
     const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
     triggerBlobDownload(blob, `${slug}-questionnaire.json`);
@@ -2587,6 +2623,10 @@
   });
 
   nextStepBtn.addEventListener('click', () => {
+    if (currentStep === 3) {
+      enforceDurationAndClipPlan(false);
+      syncFormFromState();
+    }
     if (currentStep < STEPS.length) {
       markStepConfirmed(currentStep);
       setCurrentStep(currentStep + 1);

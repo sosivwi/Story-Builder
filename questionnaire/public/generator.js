@@ -652,6 +652,17 @@
     return Math.max(2, Math.min(60, n));
   }
 
+  function formatClipBreakdown(durations) {
+    if (!Array.isArray(durations) || !durations.length) return '';
+    const counts = new Map();
+    durations.forEach((d) => {
+      counts.set(d, (counts.get(d) || 0) + 1);
+    });
+    const parts = Array.from(counts.entries()).map(([sec, cnt]) => `${cnt} x ${sec}s`);
+    const sum = Math.round(durations.reduce((acc, d) => acc + d, 0) * 100) / 100;
+    return `${parts.join(' + ')} = ${sum}s`;
+  }
+
   function computeClipPlan(mainLengthText, sceneCount, shotCount, maxClipSeconds) {
     const totalSeconds = parseDurationSeconds(mainLengthText, sceneCount, shotCount);
     const maxClip = clampMaxClipSeconds(maxClipSeconds);
@@ -672,7 +683,8 @@
       durations,
       minClipDuration: minDur,
       maxClipDuration: maxDur,
-      rangeLabel
+      rangeLabel,
+      breakdown: formatClipBreakdown(durations)
     };
   }
 
@@ -931,6 +943,8 @@
       captionTimingNotes: 'Keep spoken lines synced to crisp 2-4 word caption chunks inside the center safe zone; place any short title callout in the opening 2 seconds.',
       targetDurationSeconds: totalSec,
       maxClipSeconds: maxClipSec,
+      minClipCount: clipPlan.minClipsNeeded,
+      clipDurationBreakdown: clipPlan.breakdown,
       shotCount: String(clipPlan.clipCount),
       pacingNotes: `UGC voice-note pacing: ${totalSec}s target (${clipPlan.clipCount} flexible clips averaging ${clipPlan.rangeLabel}, <= ${maxClipSec}s ceiling per clip; ~3 spoken words/sec; ~${totalWordBudget} total words).`,
       shotFramingRules: 'Use punchy opening cuts (1.5-2.5s), vary handheld shot sizes/angles across beats, allow a calmer ending beat, and trim clips before morphing drift.',
@@ -1110,6 +1124,8 @@
       captionTimingNotes: 'Sync spoken lines to 2-4 word readable caption chunks and brief title callouts inside safe margins.',
       targetDurationSeconds: exactSeconds,
       maxClipSeconds: maxClipSec,
+      minClipCount: clipPlan.minClipsNeeded,
+      clipDurationBreakdown: clipPlan.breakdown,
       shotCount: String(clipPlan.clipCount),
       pacingNotes,
       shotFramingRules: 'Open with fast 1.5-2.5s cuts, vary shot sizes and camera angles between cuts, hold a longer ending beat, and trim tails before morphing drift.',
@@ -1145,6 +1161,7 @@
     generatePackOutline,
     DURATION_PRESETS,
     clampMaxClipSeconds,
+    formatClipBreakdown,
     computeClipPlan,
     parseDurationSeconds,
     parseApproximateSeconds,

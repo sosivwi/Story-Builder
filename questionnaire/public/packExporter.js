@@ -243,6 +243,9 @@
     const minShotSec = Math.min(...shotDurations);
     const maxShotSec = Math.max(...shotDurations);
     const clipRangeLabel = minShotSec === maxShotSec ? `${minShotSec}s/clip` : `${minShotSec}-${maxShotSec}s/clip`;
+    const durationCounts = new Map();
+    shotDurations.forEach((d) => durationCounts.set(d, (durationCounts.get(d) || 0) + 1));
+    const clipBreakdown = `${Array.from(durationCounts.entries()).map(([s, c]) => `${c} x ${s}s`).join(' + ')} = ${Math.round(shotDurations.reduce((a, b) => a + b, 0) * 100) / 100}s`;
     const maxClipModelLabel = maxClipSec === 15
       ? 'Omni Flash 1.2 (15s max)'
       : (maxClipSec === 8 ? 'Veo 3.1 (8s max)' : `Custom (${maxClipSec}s max)`);
@@ -348,6 +351,7 @@
       `- **Aspect Ratios**: ${ratioText}${data.secondaryAspectRatio && data.secondaryAspectRatio !== 'None (Single ratio only)' ? ` (Secondary: ${data.secondaryAspectRatio})` : ''}`,
       `- **Target Length & Scope**: ${durationDisplay} (${totalSec}s target across ${scenes} scenes, ${shots} flexible clips averaging ${clipRangeLabel})`,
       `- **Max Single-Clip Ceiling**: ${maxClipModelLabel} — upper ceiling only (individual clips can be shorter based on pacing/shot count; minimum ${minClipCount} clips required so no clip exceeds ${maxClipSec}s)`,
+      `- **Per-Clip Duration Breakdown**: ${clipBreakdown}`,
       `- **Target vs. Actual Assembled Duration Rule**: Target runtime is **${totalSec}s** (${durationDisplay}); planned ` + '`shots.csv`' + ` sum is **${plannedSumSec}s** (${shots} clips, max ${maxShotSec}s <= ${maxClipSec}s ceiling). Verify final assembled video duration in ` + '`final/`' + ` matches **${totalSec}s** instead of falling short.`,
       `- **Channel Guardrails**: ${guardrails}`,
       data.customRules ? `- **Custom Rules**: ${data.customRules}` : null,
@@ -467,7 +471,7 @@
 
     // 4. Scenes + shots.csv + 03-flow-agent.md
     const csvRows = [
-      ['shot_id', 'scene', 'clip_name', 'platforms', 'aspect_ratio', 'est_duration_sec', 'cast_refs', 'location_ref', 'spoken_line', 'voice_delivery', 'visual_summary', 'safe_margin_notes', 'status', 'visual_style_lock', 'clip_audio_mode', 'caption_timing', 'transition_notes', 'sfx_music_balance', 'voice_gender', 'camera_movement', 'camera_rule', 'cartoon_style_preset', 'target_total_sec', 'max_clip_sec', 'min_clip_count'].join(',')
+      ['shot_id', 'scene', 'clip_name', 'platforms', 'aspect_ratio', 'est_duration_sec', 'cast_refs', 'location_ref', 'spoken_line', 'voice_delivery', 'visual_summary', 'safe_margin_notes', 'status', 'visual_style_lock', 'clip_audio_mode', 'caption_timing', 'transition_notes', 'sfx_music_balance', 'voice_gender', 'camera_movement', 'camera_rule', 'cartoon_style_preset', 'target_total_sec', 'max_clip_sec', 'min_clip_count', 'clip_breakdown'].join(',')
     ];
     const flowPromptBlocks = [
       `# Video Generation Prompt Sheet (Optional) — ${title}`,
@@ -476,6 +480,7 @@
       `- **Target Platforms**: ${platformText}`,
       `- **Aspect Ratio**: ${ratioText}`,
       `- **Max Clip Duration Ceiling**: ${maxClipModelLabel} — ceiling only (shorter clips such as 3-8s allowed per shot pacing; minimum ${minClipCount} clips required; planned ${shots} clips at ${clipRangeLabel}, keeping every clip <= ${maxClipSec}s).`,
+      `- **Per-Clip Duration Breakdown**: ${clipBreakdown}`,
       `- **Target Total Runtime**: ${totalSec}s (${durationDisplay}; planned shot sum: ${plannedSumSec}s) — keep clips and trims aligned so assembled video hits ${totalSec}s without falling short.`,
       `- **Cartoon Visual Style Preset**: ${cartoonPresetText}`,
       `- **Voice Type (Male / Female)**: ${voiceGenderText}`,
@@ -585,7 +590,8 @@
           cartoonPresetObj && cartoonPresetObj.id !== 'none' ? cartoonPresetObj.label : 'Standard',
           totalSec,
           maxClipSec,
-          minClipCount
+          minClipCount,
+          clipBreakdown
         ].map(csvCell).join(','));
       }
 
@@ -601,7 +607,7 @@
       '',
       `- **Execution Directive**: Pull all project specs, cast, voice, camera, style, and timing directly from this self-contained pack, complete any missing beat/script placeholders automatically, never re-ask already-answered details, and pause only if blocked or before spending paid credits.`,
       `- **Target vs. Actual Assembled Duration Check**: Target duration is **${totalSec}s** (${durationDisplay}); planned \`shots.csv\` duration sum is **${plannedSumSec}s**. Compare ` + '`ffprobe`' + ` runtime of every assembled video in \`final/\` against **${totalSec}s** so the final video matches intended length instead of falling short.`,
-      `- **Max Single-Clip Ceiling Check**: ${maxClipModelLabel} — ceiling only (clips can be shorter per shot pacing); planned ${shots} clips (${clipRangeLabel}); verify no generated source clip exceeds **${maxClipSec}s** (minimum ${minClipCount} clips required).`,
+      `- **Max Single-Clip Ceiling Check**: ${maxClipModelLabel} — ceiling only (clips can be shorter per shot pacing); planned ${shots} clips (${clipBreakdown}); verify no generated source clip exceeds **${maxClipSec}s** (minimum ${minClipCount} clips required).`,
       `- **Source Clips**: Store raw recordings or generated clips in \`clips/\` and keep originals untouched.`,
       `- **Working Edits**: Edit trimmed copies inside \`work/\` using matched video and audio durations.`,
       `- **Voice & Delivery QA**: Verify voice type (${voiceGenderText}), tone, speed, emotional arc, and clean word-timing trims (${globalDeliverySummary}${deliveryLines.length ? ` | Cues: ${deliveryLines.join(' ')}` : ''}).`,
@@ -618,7 +624,14 @@
     files.push({ path: `${prefix}/04-antigravity.md`, content: assemblyMd });
 
     // 6. Portable questionnaire.json
-    const portableData = { ...data };
+    const portableData = {
+      ...data,
+      targetDurationSeconds: totalSec,
+      maxClipSeconds: maxClipSec,
+      minClipCount,
+      clipDurationBreakdown: clipBreakdown,
+      shotCount: String(shots)
+    };
     delete portableData.id;
     files.push({ path: `${prefix}/questionnaire.json`, content: JSON.stringify(portableData, null, 2) + '\n' });
 
