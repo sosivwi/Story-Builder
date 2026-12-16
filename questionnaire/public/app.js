@@ -145,6 +145,8 @@
       lengthPreset: '2-min',
       mainLength: '2 mins',
       targetDurationSeconds: 120,
+      maxClipPreset: 'omni-15',
+      maxClipSeconds: 15,
       shortLength: '45 secs',
       sceneCount: '4',
       shotCount: '20',
@@ -302,6 +304,8 @@
   const ugcIntakePanel = document.getElementById('ugcIntakePanel');
   const ugcStep4Notice = document.getElementById('ugcStep4Notice');
   const ugcStep4Summary = document.getElementById('ugcStep4Summary');
+  const clipMathHeadline = document.getElementById('clipMathHeadline');
+  const clipMathDetails = document.getElementById('clipMathDetails');
   const savedModalSubtitle = document.getElementById('savedModalSubtitle');
 
   const stepNavButtons = new Map();
@@ -365,6 +369,8 @@
       || String(targetState.ugcVisualNotes || '').trim()
       || targetState.cartoonStylePreset === 'ink-cartoon-shorts'
       || targetState.cartoonStylePreset === 'stylized-narrative-cartoon'
+      || targetState.maxClipPreset === 'veo-8'
+      || (targetState.maxClipSeconds && Number(targetState.maxClipSeconds) !== 15)
       || targetState.voiceGender === 'Male'
       || targetState.voiceGender === 'Female'
       || String(targetState.voiceStyle || '').trim()
@@ -454,6 +460,18 @@
       : (gen && typeof gen.parseDurationSeconds === 'function'
         ? gen.parseDurationSeconds(merged.mainLength, merged.sceneCount, merged.shotCount)
         : 120);
+    merged.maxClipSeconds = gen && typeof gen.clampMaxClipSeconds === 'function'
+      ? gen.clampMaxClipSeconds(raw && raw.maxClipSeconds)
+      : (Number(raw && raw.maxClipSeconds) > 0 ? Math.max(2, Math.min(60, Math.round(Number(raw.maxClipSeconds)))) : 15);
+    merged.maxClipPreset = (raw && ['omni-15', 'veo-8', 'custom'].includes(raw.maxClipPreset))
+      ? raw.maxClipPreset
+      : (merged.maxClipSeconds === 15 ? 'omni-15' : (merged.maxClipSeconds === 8 ? 'veo-8' : 'custom'));
+    const normPlan = gen && typeof gen.computeClipPlan === 'function'
+      ? gen.computeClipPlan(merged.mainLength, merged.sceneCount, merged.shotCount, merged.maxClipSeconds)
+      : null;
+    if (normPlan && Number(merged.shotCount || 0) < normPlan.minClipsNeeded) {
+      merged.shotCount = String(normPlan.clipCount);
+    }
     merged.voiceGender = String((raw && raw.voiceGender) || 'Open / Either');
     merged.voiceStyle = String((raw && raw.voiceStyle) || '');
     merged.voicePace = String((raw && raw.voicePace) || '');
@@ -591,12 +609,47 @@
     }
   }
 
+  function getMaxClipModelLabel(maxSec, presetKey) {
+    if (presetKey === 'omni-15' || maxSec === 15) return 'Omni Flash 1.2 (15s max)';
+    if (presetKey === 'veo-8' || maxSec === 8) return 'Veo 3.1 (8s max)';
+    return `Custom (${maxSec}s max)`;
+  }
+
+  function enforceDurationAndClipPlan(recalculateSuggestedShots) {
+    if (!gen || typeof gen.computeClipPlan !== 'function') return null;
+    state.maxClipSeconds = gen.clampMaxClipSeconds(state.maxClipSeconds);
+    const totalSec = gen.parseDurationSeconds(state.mainLength, state.sceneCount, state.shotCount);
+    state.targetDurationSeconds = totalSec;
+    const minNeeded = Math.max(1, Math.ceil(totalSec / state.maxClipSeconds));
+    const scenesNum = Math.max(1, Math.min(30, Number(state.sceneCount) || 4));
+    let nextShots = Number(state.shotCount) || minNeeded;
+    if (recalculateSuggestedShots && !shotCountManual) {
+      const idealPerClip = Math.min(state.maxClipSeconds, 6);
+      nextShots = Math.max(scenesNum, minNeeded, Math.round(totalSec / idealPerClip));
+    } else if (nextShots < minNeeded || nextShots < scenesNum) {
+      nextShots = Math.max(scenesNum, minNeeded);
+    }
+    state.shotCount = String(Math.min(300, nextShots));
+    const plan = gen.computeClipPlan(state.mainLength, state.sceneCount, state.shotCount, state.maxClipSeconds);
+    const shotEl = document.getElementById('shotCount');
+    if (shotEl && shotEl.value !== state.shotCount) shotEl.value = state.shotCount;
+    return plan;
+  }
+
+  function updateClipMathSummary() {
+    if (!clipMathHeadline || !clipMathDetails || !gen || typeof gen.computeClipPlan !== 'function') return;
+    const plan = gen.computeClipPlan(state.mainLength, state.sceneCount, state.shotCount, state.maxClipSeconds);
+    const modelLabel = getMaxClipModelLabel(plan.maxClipSeconds, state.maxClipPreset);
+    clipMathHeadline.textContent = `Clip plan: ${plan.clipCount} clips across ${plan.scenes} scenes (${plan.rangeLabel} · ${plan.totalSeconds}s total)`;
+    clipMathDetails.textContent = `Max clip limit: ${modelLabel} · Minimum clips needed: ${plan.minClipsNeeded} · Sum of clips = ${plan.totalSeconds}s (no clip exceeds ${plan.maxClipSeconds}s)`;
+  }
+
   function syncFormFromState() {
     const scalarFields = [
       'customProjectType', 'ugcProduct', 'ugcAudience', 'ugcProblemMoment', 'ugcVisualNotes',
       'packSlug', 'seriesName', 'episodeLabel', 'continuityNotes',
       'customPlatform', 'primaryAspectRatio', 'secondaryAspectRatio', 'customAspectRatio', 'platformFormattingNotes', 'captionTimingNotes',
-      'mainLength', 'shortLength', 'sceneCount', 'shotCount', 'pacingNotes', 'shotFramingRules',
+      'mainLength', 'maxClipSeconds', 'shortLength', 'sceneCount', 'shotCount', 'pacingNotes', 'shotFramingRules',
       'customTopicPillar', 'roughIdea', 'customHookStyle', 'title', 'coreConcept', 'openingHook', 'outlineNotes', 'closingCta',
       'voiceStyle', 'voicePace', 'voiceEmotion', 'voiceAccentNotes', 'voiceDeliveryNotes',
       'visualVarietyPlan', 'visualMedium', 'visualColorLighting', 'brandingMusicNotes', 'sfxMusicBalance',
@@ -608,7 +661,7 @@
       if (el) el.value = state[key] ?? '';
     }
 
-    const radioGroups = ['projectType', 'ugcVisualSource', 'platformBundle', 'lengthPreset', 'outlineMode', 'topicPillar', 'hookStyle', 'cartoonStylePreset', 'brandingPreset', 'voiceGender', 'clipAudioMode'];
+    const radioGroups = ['projectType', 'ugcVisualSource', 'platformBundle', 'lengthPreset', 'maxClipPreset', 'outlineMode', 'topicPillar', 'hookStyle', 'cartoonStylePreset', 'brandingPreset', 'voiceGender', 'clipAudioMode'];
     for (const groupName of radioGroups) {
       form.querySelectorAll(`input[name="${groupName}"]`).forEach((r) => {
         r.checked = r.value === state[groupName];
@@ -687,6 +740,7 @@
     }
 
     syncUgcUi();
+    updateClipMathSummary();
     renderSuggestedTopics();
     renderCameraLibrary();
     renderCastList();
@@ -709,7 +763,7 @@
       'customProjectType', 'ugcProduct', 'ugcAudience', 'ugcProblemMoment', 'ugcVisualNotes',
       'packSlug', 'seriesName', 'episodeLabel', 'continuityNotes',
       'customPlatform', 'primaryAspectRatio', 'secondaryAspectRatio', 'customAspectRatio', 'platformFormattingNotes', 'captionTimingNotes',
-      'mainLength', 'shortLength', 'sceneCount', 'shotCount', 'pacingNotes', 'shotFramingRules',
+      'mainLength', 'maxClipSeconds', 'shortLength', 'sceneCount', 'shotCount', 'pacingNotes', 'shotFramingRules',
       'customTopicPillar', 'roughIdea', 'customHookStyle', 'title', 'coreConcept', 'openingHook', 'outlineNotes', 'closingCta',
       'voiceStyle', 'voicePace', 'voiceEmotion', 'voiceAccentNotes', 'voiceDeliveryNotes',
       'visualVarietyPlan', 'visualMedium', 'visualColorLighting', 'brandingMusicNotes', 'sfxMusicBalance',
@@ -721,7 +775,7 @@
       if (el) state[key] = el.value;
     }
 
-    const radioGroups = ['projectType', 'ugcVisualSource', 'platformBundle', 'lengthPreset', 'outlineMode', 'topicPillar', 'hookStyle', 'cartoonStylePreset', 'brandingPreset', 'voiceGender', 'clipAudioMode'];
+    const radioGroups = ['projectType', 'ugcVisualSource', 'platformBundle', 'lengthPreset', 'maxClipPreset', 'outlineMode', 'topicPillar', 'hookStyle', 'cartoonStylePreset', 'brandingPreset', 'voiceGender', 'clipAudioMode'];
     for (const groupName of radioGroups) {
       const checked = form.querySelector(`input[name="${groupName}"]:checked`);
       if (checked) state[groupName] = checked.value;
@@ -737,6 +791,7 @@
     const checkedGuardrails = Array.from(form.querySelectorAll('input[name="channelGuardrails"]:checked')).map((el) => el.value);
     state.channelGuardrails = checkedGuardrails.length ? checkedGuardrails : ['None / Custom Only'];
     if (gen && typeof gen.parseDurationSeconds === 'function') {
+      state.maxClipSeconds = gen.clampMaxClipSeconds(state.maxClipSeconds);
       state.targetDurationSeconds = gen.parseDurationSeconds(state.mainLength, state.sceneCount, state.shotCount);
     }
   }
@@ -877,6 +932,12 @@
     }
     if (generated.targetDurationSeconds) {
       state.targetDurationSeconds = generated.targetDurationSeconds;
+    }
+    if (generated.maxClipSeconds) {
+      state.maxClipSeconds = generated.maxClipSeconds;
+    }
+    if (generated.shotCount) {
+      state.shotCount = generated.shotCount;
     }
     const productionFields = [
       'captionTimingNotes', 'shotFramingRules', 'visualMedium', 'visualColorLighting',
@@ -1268,7 +1329,16 @@
         rows: [
           ['Project type & series', [projectTypeDisplay, state.seriesName].filter(Boolean).join(' | ') || '(Standalone)'],
           ['Platforms & screen shape', `${platformsDisplay || '(None)'} (${ratioDisplay || 'Not specified'})`],
-          ['Length & shots', `${state.mainLength || '(unset)'} (${state.targetDurationSeconds || (gen ? gen.parseDurationSeconds(state.mainLength, state.sceneCount, state.shotCount) : 120)}s target across ${state.sceneCount || '?'} scenes, ${state.shotCount || '?'} shots)`]
+          [
+            'Length, clips & max-clip cap',
+            (() => {
+              const plan = gen && typeof gen.computeClipPlan === 'function'
+                ? gen.computeClipPlan(state.mainLength, state.sceneCount, state.shotCount, state.maxClipSeconds)
+                : null;
+              if (!plan) return `${state.mainLength || '(unset)'} (${state.sceneCount || '?'} scenes, ${state.shotCount || '?'} shots)`;
+              return `${state.mainLength || `${plan.totalSeconds}s`} (${plan.totalSeconds}s target · ${plan.clipCount} clips across ${plan.scenes} scenes at ${plan.rangeLabel} · max ${plan.maxClipSeconds}s/clip [${getMaxClipModelLabel(plan.maxClipSeconds, state.maxClipPreset)}], min ${plan.minClipsNeeded} clips)`;
+            })()
+          ]
         ]
       }
     ];
@@ -1958,10 +2028,49 @@
       state.sceneCount = preset.sceneCount;
       state.shotCount = preset.shotCount;
       shotCountManual = false;
+      enforceDurationAndClipPlan(true);
       syncFormFromState();
     }
     handleStateChanged(false, 3);
   });
+
+  const maxClipPresetGrid = document.getElementById('maxClipPresetGrid');
+  if (maxClipPresetGrid) {
+    maxClipPresetGrid.addEventListener('change', (e) => {
+      const radio = e.target.closest('input[name="maxClipPreset"]');
+      if (!radio) return;
+      state.maxClipPreset = radio.value;
+      if (radio.value === 'omni-15') {
+        state.maxClipSeconds = 15;
+      } else if (radio.value === 'veo-8') {
+        state.maxClipSeconds = 8;
+      } else {
+        const maxEl = document.getElementById('maxClipSeconds');
+        if (maxEl) maxEl.focus();
+      }
+      enforceDurationAndClipPlan(false);
+      syncFormFromState();
+      handleStateChanged(false, 3);
+    });
+  }
+
+  const maxClipSecondsInput = document.getElementById('maxClipSeconds');
+  if (maxClipSecondsInput) {
+    maxClipSecondsInput.addEventListener('input', (e) => {
+      const rawNum = Math.round(Number(e.target.value));
+      if (!Number.isFinite(rawNum) || rawNum < 2) {
+        updateClipMathSummary();
+        return;
+      }
+      state.maxClipSeconds = gen ? gen.clampMaxClipSeconds(rawNum) : Math.max(2, Math.min(60, rawNum));
+      state.maxClipPreset = state.maxClipSeconds === 15 ? 'omni-15' : (state.maxClipSeconds === 8 ? 'veo-8' : 'custom');
+      form.querySelectorAll('input[name="maxClipPreset"]').forEach((r) => {
+        r.checked = r.value === state.maxClipPreset;
+      });
+      enforceDurationAndClipPlan(false);
+      updateClipMathSummary();
+    });
+  }
 
   const mainLengthInput = document.getElementById('mainLength');
   if (mainLengthInput) {
@@ -1978,22 +2087,33 @@
       form.querySelectorAll('input[name="lengthPreset"]').forEach((r) => {
         r.checked = r.value === state.lengthPreset;
       });
-      if (gen && typeof gen.parseDurationSeconds === 'function') {
-        state.targetDurationSeconds = gen.parseDurationSeconds(val, state.sceneCount, state.shotCount);
-        if (!shotCountManual && normalizedVal) {
-          const minShots = Math.max(2, Number(state.sceneCount) || 2);
-          state.shotCount = String(Math.max(minShots, Math.min(120, Math.round(state.targetDurationSeconds / 6))));
-          const shotEl = document.getElementById('shotCount');
-          if (shotEl) shotEl.value = state.shotCount;
-        }
+      if (normalizedVal) {
+        enforceDurationAndClipPlan(!shotCountManual);
       }
+      updateClipMathSummary();
+    });
+  }
+
+  const sceneCountInput = document.getElementById('sceneCount');
+  if (sceneCountInput) {
+    sceneCountInput.addEventListener('input', (e) => {
+      state.sceneCount = e.target.value;
+      enforceDurationAndClipPlan(false);
+      updateClipMathSummary();
     });
   }
 
   const shotCountInput = document.getElementById('shotCount');
   if (shotCountInput) {
-    shotCountInput.addEventListener('input', () => {
+    shotCountInput.addEventListener('input', (e) => {
       shotCountManual = true;
+      state.shotCount = e.target.value;
+      updateClipMathSummary();
+    });
+    shotCountInput.addEventListener('change', (e) => {
+      state.shotCount = e.target.value;
+      enforceDurationAndClipPlan(false);
+      updateClipMathSummary();
     });
   }
 
@@ -2391,6 +2511,7 @@
       || e.target.closest('#formatPresetChips')
       || e.target.closest('#captionTimingChips')
       || e.target.closest('#lengthPresetGrid')
+      || e.target.closest('#maxClipPresetGrid')
       || e.target.closest('#pacingPresetChips')
       || e.target.closest('#shotFramingRuleChips')
       || e.target.closest('#topicPillarGrid')

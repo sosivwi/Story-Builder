@@ -515,6 +515,37 @@
             <input type="text" id="mainLength" name="mainLength" placeholder="e.g. 30 secs, 75 secs, 1 min 30 sec, 2 mins, or 5 mins">
           </div>
 
+          <div class="field-group">
+            <label class="field-label">Max single-clip generation limit</label>
+            <div class="choice-grid three-col-cards" id="maxClipPresetGrid" role="radiogroup" aria-label="Max single-clip duration preset">
+              <label class="choice-card">
+                <input type="radio" name="maxClipPreset" value="omni-15" checked>
+                <span class="choice-title">Omni Flash 1.2 (15s max)</span>
+                <span class="choice-hint">Default safe limit: up to 15s per generated clip.</span>
+              </label>
+              <label class="choice-card">
+                <input type="radio" name="maxClipPreset" value="veo-8">
+                <span class="choice-title">Veo 3.1 (8s max)</span>
+                <span class="choice-hint">Shorter 8s single-clip cap for Veo 3.1 generation.</span>
+              </label>
+              <label class="choice-card">
+                <input type="radio" name="maxClipPreset" value="custom">
+                <span class="choice-title">Custom max seconds</span>
+                <span class="choice-hint">Set your own per-clip limit below (2-60s).</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label" for="maxClipSeconds">Custom max clip duration (seconds)</label>
+            <input type="number" id="maxClipSeconds" name="maxClipSeconds" min="2" max="60" value="15" placeholder="15">
+          </div>
+
+          <div class="clip-math-summary" id="clipMathSummary" aria-live="polite">
+            <strong id="clipMathHeadline">Clip plan: 20 clips across 4 scenes (6s/clip · 120s total)</strong>
+            <span id="clipMathDetails">Max clip limit: 15s (Omni Flash 1.2) · Minimum clips needed: 8</span>
+          </div>
+
           <details class="advanced-details">
             <summary>Advanced details (optional)</summary>
             <div class="advanced-body">

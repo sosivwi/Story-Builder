@@ -148,9 +148,9 @@
     return str;
   }
 
-  function computeAllocations(sceneCount, shotCount) {
-    const scenes = Math.max(1, Math.min(20, Number(sceneCount) || 4));
-    const shots = Math.max(scenes, Math.min(120, Number(shotCount) || scenes * 3));
+  function computeAllocations(sceneCount, shotCount, minClipsNeeded = 1) {
+    const scenes = Math.max(1, Math.min(30, Number(sceneCount) || 4));
+    const shots = Math.max(scenes, minClipsNeeded, Math.min(300, Number(shotCount) || scenes * 3));
     const base = Math.floor(shots / scenes);
     const rem = shots % scenes;
     const allocs = [];
@@ -231,11 +231,21 @@
       ? data.locations
       : [{ name: 'Main Location', environment: 'Everyday setting', lighting: 'Natural light', paletteProps: 'Clean background', continuityNotes: 'Keep framing consistent' }];
 
-    const { scenes, shots, allocs } = computeAllocations(data.sceneCount, data.shotCount);
+    const maxClipSec = Math.max(2, Math.min(60, Math.round(Number(data.maxClipSeconds) || 15)));
+    const initialScenes = Math.max(1, Math.min(30, Number(data.sceneCount) || 4));
+    const initialShots = Math.max(initialScenes, Number(data.shotCount) || initialScenes * 3);
     const totalSec = Number(data.targetDurationSeconds) > 0
       ? Math.round(Number(data.targetDurationSeconds))
-      : approxSeconds(data.mainLength, scenes, shots);
+      : approxSeconds(data.mainLength, initialScenes, initialShots);
+    const minClipCount = Math.max(1, Math.ceil(totalSec / maxClipSec));
+    const { scenes, shots, allocs } = computeAllocations(data.sceneCount, data.shotCount, minClipCount);
     const shotDurations = allocateShotDurations(totalSec, shots);
+    const minShotSec = Math.min(...shotDurations);
+    const maxShotSec = Math.max(...shotDurations);
+    const clipRangeLabel = minShotSec === maxShotSec ? `${minShotSec}s/clip` : `${minShotSec}-${maxShotSec}s/clip`;
+    const maxClipModelLabel = maxClipSec === 15
+      ? 'Omni Flash 1.2 (15s max)'
+      : (maxClipSec === 8 ? 'Veo 3.1 (8s max)' : `Custom (${maxClipSec}s max)`);
     const plannedSumSec = Math.round(shotDurations.reduce((acc, d) => acc + d, 0) * 100) / 100;
     const durationDisplay = String(data.mainLength || '').trim() || `${totalSec} secs`;
 
@@ -336,8 +346,9 @@
       data.seriesName ? `- **Series**: ${data.seriesName}${data.episodeLabel ? ` — ${data.episodeLabel}` : ''}` : null,
       `- **Target Platforms**: ${platformText}`,
       `- **Aspect Ratios**: ${ratioText}${data.secondaryAspectRatio && data.secondaryAspectRatio !== 'None (Single ratio only)' ? ` (Secondary: ${data.secondaryAspectRatio})` : ''}`,
-      `- **Target Length & Scope**: ${durationDisplay} (${totalSec}s target across ${scenes} scenes, ${shots} shots)`,
-      `- **Target vs. Actual Assembled Duration Rule**: Target runtime is **${totalSec}s** (${durationDisplay}); planned ` + '`shots.csv`' + ` sum is **${plannedSumSec}s**. Verify final assembled video duration in ` + '`final/`' + ` matches **${totalSec}s** instead of falling short.`,
+      `- **Target Length & Scope**: ${durationDisplay} (${totalSec}s target across ${scenes} scenes, ${shots} clips at ${clipRangeLabel})`,
+      `- **Max Single-Clip Generation Limit**: ${maxClipModelLabel} — minimum ${minClipCount} clips required so no clip exceeds ${maxClipSec}s`,
+      `- **Target vs. Actual Assembled Duration Rule**: Target runtime is **${totalSec}s** (${durationDisplay}); planned ` + '`shots.csv`' + ` sum is **${plannedSumSec}s** (${shots} clips, max ${maxShotSec}s <= ${maxClipSec}s limit). Verify final assembled video duration in ` + '`final/`' + ` matches **${totalSec}s** instead of falling short.`,
       `- **Channel Guardrails**: ${guardrails}`,
       data.customRules ? `- **Custom Rules**: ${data.customRules}` : null,
       '',
@@ -456,7 +467,7 @@
 
     // 4. Scenes + shots.csv + 03-flow-agent.md
     const csvRows = [
-      ['shot_id', 'scene', 'clip_name', 'platforms', 'aspect_ratio', 'est_duration_sec', 'cast_refs', 'location_ref', 'spoken_line', 'voice_delivery', 'visual_summary', 'safe_margin_notes', 'status', 'visual_style_lock', 'clip_audio_mode', 'caption_timing', 'transition_notes', 'sfx_music_balance', 'voice_gender', 'camera_movement', 'camera_rule', 'cartoon_style_preset', 'target_total_sec'].join(',')
+      ['shot_id', 'scene', 'clip_name', 'platforms', 'aspect_ratio', 'est_duration_sec', 'cast_refs', 'location_ref', 'spoken_line', 'voice_delivery', 'visual_summary', 'safe_margin_notes', 'status', 'visual_style_lock', 'clip_audio_mode', 'caption_timing', 'transition_notes', 'sfx_music_balance', 'voice_gender', 'camera_movement', 'camera_rule', 'cartoon_style_preset', 'target_total_sec', 'max_clip_sec', 'min_clip_count'].join(',')
     ];
     const flowPromptBlocks = [
       `# Video Generation Prompt Sheet (Optional) — ${title}`,
@@ -464,6 +475,7 @@
       '- **Execution Directive**: Use all pack inputs directly, auto-fill any remaining visual beats without re-asking answered questions, enforce one camera movement per shot (kept separate from scene/subject), and pause only before spending paid credits or on sign-in/CAPTCHA blocks.',
       `- **Target Platforms**: ${platformText}`,
       `- **Aspect Ratio**: ${ratioText}`,
+      `- **Max Clip Duration Limit**: ${maxClipModelLabel} — minimum ${minClipCount} clips required; planned ${shots} clips at ${clipRangeLabel} (keep every clip <= ${maxClipSec}s).`,
       `- **Target Total Runtime**: ${totalSec}s (${durationDisplay}; planned shot sum: ${plannedSumSec}s) — keep clips and trims aligned so assembled video hits ${totalSec}s without falling short.`,
       `- **Cartoon Visual Style Preset**: ${cartoonPresetText}`,
       `- **Voice Type (Male / Female)**: ${voiceGenderText}`,
@@ -571,7 +583,9 @@
           shotCameraSpec,
           oneMoveRuleEnabled ? 'One move per shot (separate from scene/subject)' : 'Custom combined',
           cartoonPresetObj && cartoonPresetObj.id !== 'none' ? cartoonPresetObj.label : 'Standard',
-          totalSec
+          totalSec,
+          maxClipSec,
+          minClipCount
         ].map(csvCell).join(','));
       }
 
@@ -587,6 +601,7 @@
       '',
       `- **Execution Directive**: Pull all project specs, cast, voice, camera, style, and timing directly from this self-contained pack, complete any missing beat/script placeholders automatically, never re-ask already-answered details, and pause only if blocked or before spending paid credits.`,
       `- **Target vs. Actual Assembled Duration Check**: Target duration is **${totalSec}s** (${durationDisplay}); planned \`shots.csv\` duration sum is **${plannedSumSec}s**. Compare ` + '`ffprobe`' + ` runtime of every assembled video in \`final/\` against **${totalSec}s** so the final video matches intended length instead of falling short.`,
+      `- **Max Single-Clip Limit Check**: ${maxClipModelLabel} — planned ${shots} clips (${clipRangeLabel}); verify no generated source clip exceeds **${maxClipSec}s** (min ${minClipCount} clips required).`,
       `- **Source Clips**: Store raw recordings or generated clips in \`clips/\` and keep originals untouched.`,
       `- **Working Edits**: Edit trimmed copies inside \`work/\` using matched video and audio durations.`,
       `- **Voice & Delivery QA**: Verify voice type (${voiceGenderText}), tone, speed, emotional arc, and clean word-timing trims (${globalDeliverySummary}${deliveryLines.length ? ` | Cues: ${deliveryLines.join(' ')}` : ''}).`,

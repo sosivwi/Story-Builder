@@ -1307,6 +1307,23 @@ textarea:focus {
   color: var(--text-muted);
 }
 
+.clip-math-summary {
+  margin-bottom: 18px;
+  padding: 12px 15px;
+  border-radius: var(--radius-sm);
+  background: var(--accent-tint);
+  border: 1px solid var(--accent-border);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: var(--text-sm);
+  color: var(--text);
+}
+
+.clip-math-summary span {
+  color: var(--text-muted);
+}
+
 /* Optional Antigravity / Google Flow guide */
 .optional-guide {
   margin-bottom: 20px;

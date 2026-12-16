@@ -533,9 +533,11 @@
     return text.replace(/\s{2,}/g, ' ').trim();
   }
 
-  function distributeShots(sceneCount, shotCount) {
-    const scenes = Math.max(2, Math.min(10, Number(sceneCount) || 4));
-    const totalShots = Math.max(scenes, Math.min(80, Number(shotCount) || scenes * 3));
+  function distributeShots(sceneCount, shotCount, totalSec, maxClipSeconds) {
+    const scenes = Math.max(2, Math.min(30, Number(sceneCount) || 4));
+    const maxClip = clampMaxClipSeconds(maxClipSeconds);
+    const minClips = totalSec ? Math.max(1, Math.ceil(Number(totalSec) / maxClip)) : 1;
+    const totalShots = Math.max(scenes, minClips, Math.min(300, Number(shotCount) || scenes * 3));
     const base = Math.floor(totalShots / scenes);
     const remainder = totalShots % scenes;
     const allocations = [];
@@ -644,6 +646,36 @@
     '5-min': { mainLength: '5 mins', targetDurationSeconds: 300, shortLength: '60 secs', sceneCount: '6', shotCount: '50' }
   };
 
+  function clampMaxClipSeconds(val) {
+    const n = Math.round(Number(val));
+    if (!Number.isFinite(n) || n <= 0) return 15;
+    return Math.max(2, Math.min(60, n));
+  }
+
+  function computeClipPlan(mainLengthText, sceneCount, shotCount, maxClipSeconds) {
+    const totalSeconds = parseDurationSeconds(mainLengthText, sceneCount, shotCount);
+    const maxClip = clampMaxClipSeconds(maxClipSeconds);
+    const minClipsNeeded = Math.max(1, Math.ceil(totalSeconds / maxClip));
+    const scenes = Math.max(1, Math.min(30, Number(sceneCount) || 4));
+    const requestedShots = Math.max(1, Number(shotCount) || minClipsNeeded);
+    const safeClipCount = Math.min(300, Math.max(scenes, requestedShots, minClipsNeeded));
+    const durations = distributeShotDurations(totalSeconds, safeClipCount);
+    const minDur = Math.min(...durations);
+    const maxDur = Math.max(...durations);
+    const rangeLabel = minDur === maxDur ? `${minDur}s/clip` : `${minDur}-${maxDur}s/clip`;
+    return {
+      totalSeconds,
+      maxClipSeconds: maxClip,
+      minClipsNeeded,
+      scenes,
+      clipCount: safeClipCount,
+      durations,
+      minClipDuration: minDur,
+      maxClipDuration: maxDur,
+      rangeLabel
+    };
+  }
+
   function parseDurationSeconds(mainLengthText, sceneCount, shotCount) {
     const raw = String(mainLengthText || '').trim().toLowerCase();
     if (raw) {
@@ -705,9 +737,12 @@
   }
 
   function generateUgcOutline(state, variationIndex = 0) {
-    const { scenes, totalShots, allocations } = distributeShots(state.sceneCount, state.shotCount);
-    const totalSec = parseApproximateSeconds(state.mainLength, scenes, totalShots);
-    const secPerShot = Math.max(3, Math.round(totalSec / totalShots));
+    const maxClipSec = clampMaxClipSeconds(state.maxClipSeconds);
+    const rawTotalSec = parseDurationSeconds(state.mainLength, state.sceneCount, state.shotCount);
+    const { scenes, totalShots, allocations } = distributeShots(state.sceneCount, state.shotCount, rawTotalSec, maxClipSec);
+    const clipPlan = computeClipPlan(state.mainLength, scenes, totalShots, maxClipSec);
+    const totalSec = clipPlan.totalSeconds;
+    const secPerShot = Math.max(2, Math.min(maxClipSec, Math.round(totalSec / totalShots)));
     const wordsPerShot = secPerShot * 3;
     const totalWordBudget = totalSec * 3;
 
@@ -895,7 +930,9 @@
       platformFormattingNotes: `UGC safe framing for ${platformsSummary}: keep creator face, hands/product, and captions inside 9:16 center safe area.`,
       captionTimingNotes: 'Keep spoken lines synced to crisp 2-4 word caption chunks inside the center safe zone; place any short title callout in the opening 2 seconds.',
       targetDurationSeconds: totalSec,
-      pacingNotes: `UGC voice-note pacing: ${totalSec}s target (~3 spoken words/sec; ~${totalWordBudget} words across ${totalShots} shots; ~${wordsPerShot} words per ~${secPerShot}s shot).`,
+      maxClipSeconds: maxClipSec,
+      shotCount: String(clipPlan.clipCount),
+      pacingNotes: `UGC voice-note pacing: ${totalSec}s target (${clipPlan.clipCount} clips at ${clipPlan.rangeLabel}, max ${maxClipSec}s/clip; ~3 spoken words/sec; ~${totalWordBudget} total words).`,
       shotFramingRules: 'Use punchy opening cuts (1.5-2.5s), vary handheld shot sizes/angles across beats, allow a calmer ending beat, and trim clips before morphing drift.',
       visualMedium: 'Natural handheld phone camera footage (everyday realism)',
       visualColorLighting: 'Soft natural window light, true-to-life skin and object color, and clean frames free of artificial filters, text, or watermarks.',
@@ -945,7 +982,10 @@
           `Show the main turning point or demonstration around ${subjectPhrase}`
         ];
 
-    const { scenes, totalShots, allocations } = distributeShots(state.sceneCount, state.shotCount);
+    const maxClipSec = clampMaxClipSeconds(state.maxClipSeconds);
+    const rawExactSec = parseDurationSeconds(state.mainLength, state.sceneCount, state.shotCount);
+    const { scenes, totalShots, allocations } = distributeShots(state.sceneCount, state.shotCount, rawExactSec, maxClipSec);
+    const clipPlan = computeClipPlan(state.mainLength, scenes, totalShots, maxClipSec);
 
     // Keep auto-filled cast & locations concise: 2 main items max
     const castShift = variationIndex % profile.castIdx.length;
@@ -1019,8 +1059,8 @@
     ].join('\n');
 
     const platformFormattingNotes = `Formatting for ${platformsSummary}: keep subjects centered for 9:16 safe margins and captions readable.`;
-    const exactSeconds = parseDurationSeconds(state.mainLength, scenes, totalShots);
-    const pacingNotes = `Target ${state.mainLength || '2 mins'} (${exactSeconds}s exact runtime target across ${scenes} scenes and ${totalShots} shots).`;
+    const exactSeconds = clipPlan.totalSeconds;
+    const pacingNotes = `Target ${state.mainLength || '2 mins'} (${exactSeconds}s exact runtime target across ${scenes} scenes and ${clipPlan.clipCount} clips at ${clipPlan.rangeLabel}, max ${maxClipSec}s/clip).`;
 
     const voicePace = (state.topicPillar === 'Comedy / Skits')
       ? 'Crisp, upbeat pacing (~2.8-3 spoken words/sec) with clean beat pauses'
@@ -1069,6 +1109,8 @@
       platformFormattingNotes,
       captionTimingNotes: 'Sync spoken lines to 2-4 word readable caption chunks and brief title callouts inside safe margins.',
       targetDurationSeconds: exactSeconds,
+      maxClipSeconds: maxClipSec,
+      shotCount: String(clipPlan.clipCount),
       pacingNotes,
       shotFramingRules: 'Open with fast 1.5-2.5s cuts, vary shot sizes and camera angles between cuts, hold a longer ending beat, and trim tails before morphing drift.',
       visualMedium: 'Clean grounded visual medium matched to the genre and target format',
@@ -1102,6 +1144,8 @@
     LOCATION_PRESETS,
     generatePackOutline,
     DURATION_PRESETS,
+    clampMaxClipSeconds,
+    computeClipPlan,
     parseDurationSeconds,
     parseApproximateSeconds,
     distributeShotDurations,

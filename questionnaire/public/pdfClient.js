@@ -274,19 +274,33 @@
       },
       {
         title: '3. Length, Pacing & Shot Count',
-        items: [
-          { q: 'Main Video Target Length', a: formatTextValue(data.mainLength) },
-          {
-            q: 'Target Duration (Exact Seconds)',
-            a: `${data.targetDurationSeconds || (typeof window !== 'undefined' && window.StoryBuilderGenerator && window.StoryBuilderGenerator.parseDurationSeconds ? window.StoryBuilderGenerator.parseDurationSeconds(data.mainLength, data.sceneCount, data.shotCount) : '(Derived on export)')}s`
-          },
-          { q: 'Short-Form Cut Target Length', a: formatTextValue(data.shortLength, '(N/A)') },
-          { q: 'Estimated Scene Count', a: formatTextValue(data.sceneCount) },
-          { q: 'Target Shot Count', a: formatTextValue(data.shotCount) },
-          { q: 'Hook Timing & Pacing Notes', a: formatTextValue(data.pacingNotes) },
-          { q: 'Shot Pacing & Framing Rules', a: formatTextValue(data.shotFramingRules) },
-          { q: 'Target vs. Assembled Duration Rule', a: 'Ensure per-shot trims and assembled runtime match the chosen target duration rather than cutting short or dropping scenes.' }
-        ]
+        items: (() => {
+          const genLib = (typeof window !== 'undefined' && window.StoryBuilderGenerator)
+            || (typeof require === 'function' ? (() => { try { return require('./generator.js'); } catch (_) { return null; } })() : null);
+          const maxClipSec = Math.max(2, Math.min(60, Math.round(Number(data.maxClipSeconds) || 15)));
+          const totalSec = Number(data.targetDurationSeconds) > 0
+            ? Math.round(Number(data.targetDurationSeconds))
+            : (genLib && typeof genLib.parseDurationSeconds === 'function' ? genLib.parseDurationSeconds(data.mainLength, data.sceneCount, data.shotCount) : '(Derived on export)');
+          const plan = typeof totalSec === 'number' && genLib && typeof genLib.computeClipPlan === 'function'
+            ? genLib.computeClipPlan(data.mainLength, data.sceneCount, data.shotCount, maxClipSec)
+            : null;
+          const minClipsNeeded = typeof totalSec === 'number' ? Math.max(1, Math.ceil(totalSec / maxClipSec)) : '?';
+          const effectiveShots = plan ? plan.clipCount : Math.max(Number(data.shotCount) || 1, typeof minClipsNeeded === 'number' ? minClipsNeeded : 1);
+          const maxClipLabel = maxClipSec === 15
+            ? '15s max (Omni Flash 1.2 default)'
+            : (maxClipSec === 8 ? '8s max (Veo 3.1)' : `${maxClipSec}s max (Custom)`);
+          return [
+            { q: 'Main Video Target Length', a: formatTextValue(data.mainLength) },
+            { q: 'Target Duration (Exact Seconds)', a: `${totalSec}s` },
+            { q: 'Max Single-Clip Generation Limit', a: `${maxClipLabel} (minimum ${minClipsNeeded} clips required)` },
+            { q: 'Short-Form Cut Target Length', a: formatTextValue(data.shortLength, '(N/A)') },
+            { q: 'Estimated Scene Count', a: formatTextValue(data.sceneCount) },
+            { q: 'Calculated Clip / Shot Count', a: plan ? `${effectiveShots} clips (${plan.rangeLabel} · ${totalSec}s total)` : String(effectiveShots) },
+            { q: 'Hook Timing & Pacing Notes', a: formatTextValue(data.pacingNotes) },
+            { q: 'Shot Pacing & Framing Rules', a: formatTextValue(data.shotFramingRules) },
+            { q: 'Target vs. Assembled Duration Rule', a: `Keep every generated clip <= ${maxClipSec}s and ensure per-shot trims and assembled runtime match the ${totalSec}s target length instead of cutting short.` }
+          ];
+        })()
       },
       {
         title: '4. Topic, Concept & Outline Notes',
