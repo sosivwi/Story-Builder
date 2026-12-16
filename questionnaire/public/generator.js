@@ -1,6 +1,81 @@
 (() => {
   'use strict';
 
+  const ONE_MOVE_PER_SHOT_RULE = 'One camera movement per shot; keep camera motion instructions strictly separate from scene and subject description.';
+
+  const CAMERA_MOVEMENT_CATEGORIES = [
+    'Pan/Tilt',
+    'Zoom/Lens',
+    'Dolly/Track',
+    'Physical Moves',
+    'Human Camera',
+    'Drone/Crane',
+    'Specials'
+  ];
+
+  const CAMERA_MOVEMENTS = [
+    {"id":"shot-01","category":"Pan/Tilt","name":"Static shot","camera":"locked-off static shot.","movement":"hold one fixed camera position for the full clip.","speed":"still and steady.","framing":"keep the same angle, height, lens distance and composition.","endState":"finish with the same framing and camera position."},
+    {"id":"shot-02","category":"Pan/Tilt","name":"Pan right","camera":"pan right.","movement":"rotate the camera horizontally from left to right from one fixed point.","speed":"smooth constant rotation.","framing":"keep the horizon level while new space enters from the right side of the frame.","endState":"settle on a clear final composition."},
+    {"id":"shot-02b","category":"Pan/Tilt","name":"Pan left","camera":"pan left.","movement":"rotate the camera horizontally from right to left from one fixed point.","speed":"smooth constant rotation.","framing":"keep the horizon level while new space enters from the left side of the frame.","endState":"settle on a clear final composition."},
+    {"id":"shot-03","category":"Pan/Tilt","name":"Whip pan right","camera":"whip pan right.","movement":"rotate rapidly from the starting direction toward a new target on the right.","speed":"fast snap with brief motion blur during the rotation.","framing":"begin on one readable composition and land on a second readable target.","endState":"settle into a sharp final frame."},
+    {"id":"shot-03b","category":"Pan/Tilt","name":"Whip pan left","camera":"whip pan left.","movement":"rotate rapidly from the starting direction toward a new target on the left.","speed":"fast snap with brief motion blur during the rotation.","framing":"begin on one readable composition and land on a second readable target.","endState":"settle into a sharp final frame."},
+    {"id":"shot-04","category":"Pan/Tilt","name":"Tilt up","camera":"tilt up.","movement":"rotate the camera upward from one fixed point.","speed":"smooth constant tilt.","framing":"keep the vertical subject or architecture centered as the frame travels upward.","endState":"land on the upper target."},
+    {"id":"shot-04b","category":"Pan/Tilt","name":"Tilt down","camera":"tilt down.","movement":"rotate the camera downward from one fixed point.","speed":"smooth constant tilt.","framing":"keep the vertical subject or architecture centered as the frame travels downward.","endState":"land on the lower target."},
+    {"id":"shot-05","category":"Zoom/Lens","name":"Slow zoom in","camera":"slow zoom in.","movement":"slowly increase lens focal length toward a tighter frame.","speed":"gradual and even.","framing":"keep the main visual target readable as it becomes larger in frame.","endState":"finish on a stable tighter composition."},
+    {"id":"shot-05b","category":"Zoom/Lens","name":"Slow zoom out","camera":"slow zoom out.","movement":"slowly decrease lens focal length toward a wider frame.","speed":"gradual and even.","framing":"keep the main visual target readable as more surrounding space appears.","endState":"finish on a stable wider composition."},
+    {"id":"shot-06","category":"Zoom/Lens","name":"Fast zoom in","camera":"fast zoom in.","movement":"quickly increase lens focal length toward the main visual target.","speed":"quick decisive zoom.","framing":"keep the target centered or clearly readable during the scale change.","endState":"finish on a stable tighter composition."},
+    {"id":"shot-06b","category":"Zoom/Lens","name":"Fast zoom out","camera":"fast zoom out.","movement":"quickly decrease lens focal length away from the main visual target.","speed":"quick decisive zoom.","framing":"keep the target readable as the surrounding space appears.","endState":"finish on a stable wider composition."},
+    {"id":"shot-07a","category":"Zoom/Lens","name":"Crash zoom in","camera":"crash zoom in.","movement":"snap the lens rapidly toward the main visual target.","speed":"very fast and punchy.","framing":"keep the target readable through the sudden scale change.","endState":"land on a bold tighter composition."},
+    {"id":"shot-07b","category":"Zoom/Lens","name":"Crash zoom out","camera":"crash zoom out.","movement":"snap the lens rapidly away from the main visual target.","speed":"very fast and punchy.","framing":"keep the target readable as the surrounding space appears.","endState":"land on a bold wider composition."},
+    {"id":"shot-08","category":"Dolly/Track","name":"Dolly in","camera":"dolly in.","movement":"move the camera physically forward in a straight line toward the main subject.","speed":"smooth controlled push.","framing":"keep camera height, lens direction and subject position consistent while distance closes.","endState":"finish in a tighter composition."},
+    {"id":"shot-09","category":"Dolly/Track","name":"Dolly out","camera":"dolly out.","movement":"move the camera physically backward in a straight line away from the main subject.","speed":"smooth controlled retreat.","framing":"keep lens direction and camera height consistent while more environment enters frame.","endState":"finish in a wider composition."},
+    {"id":"shot-10","category":"Physical Moves","name":"Truck right","camera":"truck right.","movement":"move the camera physically to the right on a straight horizontal path.","speed":"smooth constant lateral travel.","framing":"keep the lens facing the same direction while the scene slides across frame.","endState":"finish on a clean lateral composition."},
+    {"id":"shot-10b","category":"Physical Moves","name":"Truck left","camera":"truck left.","movement":"move the camera physically to the left on a straight horizontal path.","speed":"smooth constant lateral travel.","framing":"keep the lens facing the same direction while the scene slides across frame.","endState":"finish on a clean lateral composition."},
+    {"id":"shot-11a","category":"Physical Moves","name":"Pedestal up","camera":"pedestal up.","movement":"move the entire camera vertically upward in a straight line.","speed":"smooth constant lift.","framing":"keep the lens level and pointed in the same direction during the vertical move.","endState":"finish with the higher framing clearly readable."},
+    {"id":"shot-11b","category":"Physical Moves","name":"Pedestal down","camera":"pedestal down.","movement":"move the entire camera vertically downward in a straight line.","speed":"smooth constant descent.","framing":"keep the lens level and pointed in the same direction during the vertical move.","endState":"finish with the lower framing clearly readable."},
+    {"id":"shot-12","category":"Physical Moves","name":"Slider right","camera":"slider right.","movement":"slide the camera a small distance to the right.","speed":"slow controlled constant motion.","framing":"keep foreground, subject and background layers readable as parallax shifts.","endState":"finish on a refined composition with the new right-side angle visible."},
+    {"id":"shot-12b","category":"Physical Moves","name":"Slider left","camera":"slider left.","movement":"slide the camera a small distance to the left.","speed":"slow controlled constant motion.","framing":"keep foreground, subject and background layers readable as parallax shifts.","endState":"finish on a refined composition with the new left-side angle visible."},
+    {"id":"shot-13","category":"Physical Moves","name":"Push past / pass-by shot","camera":"push past.","movement":"move forward past a visible foreground object, edge or opening.","speed":"smooth forward glide.","framing":"let the foreground pass close to the lens while the space beyond becomes clearer.","endState":"arrive inside or beyond the foreground layer."},
+    {"id":"shot-14","category":"Physical Moves","name":"Arc right","camera":"arc right.","movement":"move on a shallow curved path around the main subject toward the right side.","speed":"smooth measured curve.","framing":"keep distance, height and subject readability consistent while the angle changes.","endState":"finish from a new right-side angle."},
+    {"id":"shot-14b","category":"Physical Moves","name":"Arc left","camera":"arc left.","movement":"move on a shallow curved path around the main subject toward the left side.","speed":"smooth measured curve.","framing":"keep distance, height and subject readability consistent while the angle changes.","endState":"finish from a new left-side angle."},
+    {"id":"shot-15","category":"Physical Moves","name":"Orbit clockwise","camera":"clockwise orbit.","movement":"circle clockwise around the main subject at a consistent radius.","speed":"smooth controlled orbit.","framing":"keep the subject centered while the background rotates around them.","endState":"complete the intended arc or full circle with stable framing."},
+    {"id":"shot-15b","category":"Physical Moves","name":"Orbit counterclockwise","camera":"counterclockwise orbit.","movement":"circle counterclockwise around the main subject at a consistent radius.","speed":"smooth controlled orbit.","framing":"keep the subject centered while the background rotates around them.","endState":"complete the intended arc or full circle with stable framing."},
+    {"id":"shot-16","category":"Dolly/Track","name":"Tracking shot","camera":"tracking shot.","movement":"move through the scene with the main subject.","speed":"match the subject's pace.","framing":"keep the subject consistently readable while the environment moves around them.","endState":"maintain a clear moving composition."},
+    {"id":"shot-17","category":"Dolly/Track","name":"Follow shot / over-the-shoulder","camera":"follow shot from behind.","movement":"move behind the subject along their route at shoulder height.","speed":"match the subject's pace.","framing":"keep the back, shoulder or head as the foreground guide while the route ahead stays readable.","endState":"continue following with the subject leading the frame."},
+    {"id":"shot-18","category":"Dolly/Track","name":"Reverse tracking / walk-and-talk","camera":"reverse tracking shot.","movement":"move backward in front of the walking subject.","speed":"match the subject's forward pace.","framing":"keep front-facing face and body framing stable as the background moves behind them.","endState":"hold a clear front-facing moving composition."},
+    {"id":"shot-19","category":"Dolly/Track","name":"Side tracking","camera":"side tracking shot.","movement":"move parallel beside the subject along their direction of travel.","speed":"match the subject's motion.","framing":"keep the subject in side profile or three-quarter profile at a stable distance.","endState":"continue the parallel movement with clear horizontal motion."},
+    {"id":"shot-20","category":"Dolly/Track","name":"Low tracking","camera":"low tracking shot.","movement":"move at ground or below-waist height alongside the subject's movement path.","speed":"match the subject, footsteps or wheels.","framing":"keep the low detail readable while the ground plane moves through frame.","endState":"finish with the low perspective clearly maintained."},
+    {"id":"shot-21","category":"Dolly/Track","name":"Vehicle tracking","camera":"vehicle tracking shot.","movement":"move with the vehicle along its route.","speed":"match the vehicle's pace.","framing":"keep the vehicle stable in frame while the road or environment moves past.","endState":"maintain a clear moving vehicle composition."},
+    {"id":"shot-22","category":"Dolly/Track","name":"Chase shot","camera":"chase shot.","movement":"follow a moving subject quickly along the action route.","speed":"fast, reactive and physically close.","framing":"keep the subject visible while allowing energetic reframing.","endState":"stay connected to the subject in motion."},
+    {"id":"shot-23","category":"Human Camera","name":"Handheld shot","camera":"handheld shot.","movement":"hold the camera at human operator height with natural body movement.","speed":"responsive and organic.","framing":"keep the subject readable while the frame has subtle sway and micro-adjustments.","endState":"finish with a natural handheld composition."},
+    {"id":"shot-24","category":"Human Camera","name":"Body-mounted camera / Snorricam","camera":"body-mounted Snorricam.","movement":"keep the camera fixed relative to the subject's torso or face while the subject moves.","speed":"match the subject's body motion.","framing":"keep the subject close, centered and facing the camera as the background moves around them.","endState":"finish with the subject still locked in frame."},
+    {"id":"shot-25","category":"Drone/Crane","name":"Crane up","camera":"crane up.","movement":"travel smoothly upward through open space.","speed":"slow controlled vertical lift.","framing":"keep the subject or location readable as the camera rises.","endState":"finish with the higher scale clearly visible."},
+    {"id":"shot-25b","category":"Drone/Crane","name":"Crane down","camera":"crane down.","movement":"travel smoothly downward through open space.","speed":"slow controlled vertical descent.","framing":"keep the subject or location readable as the camera descends.","endState":"finish with the lower subject or destination clearly visible."},
+    {"id":"shot-26","category":"Drone/Crane","name":"Drone push in","camera":"drone push in.","movement":"fly smoothly forward through open space toward the subject or destination.","speed":"controlled aerial glide.","framing":"keep the route and destination readable as the camera approaches.","endState":"arrive at a closer aerial composition."},
+    {"id":"shot-26b","category":"Drone/Crane","name":"Drone pull back","camera":"drone pull back.","movement":"fly smoothly backward away from the subject or destination.","speed":"controlled aerial retreat.","framing":"keep the subject readable as more landscape appears.","endState":"finish on a wider aerial composition."},
+    {"id":"shot-27","category":"Drone/Crane","name":"Helicopter shot","camera":"helicopter-style aerial shot.","movement":"move from high altitude along a broad gradual flight path.","speed":"steady controlled aerial motion.","framing":"keep the landscape or distant moving subject readable at wide scale.","endState":"finish on a stable high-altitude composition."},
+    {"id":"shot-s1","category":"Specials","name":"First-person view","camera":"first-person view.","movement":"move forward at human eye height from the character's perspective.","speed":"natural walking or reaching pace.","framing":"use visible hands, arms or body edges as the viewer's physical reference.","endState":"arrive at the next point of action from the same point of view."},
+    {"id":"shot-s2","category":"Specials","name":"Tilt-shift","camera":"tilt-shift miniature view.","movement":"hold or glide from a high angled view over the scene.","speed":"small precise movement.","framing":"keep a narrow band of sharp focus across the key subject area with soft blur above and below.","endState":"finish with the miniature-scale view intact."},
+    {"id":"shot-s3","category":"Specials","name":"Infinite zoom","camera":"infinite zoom.","movement":"zoom continuously inward toward the exact center target.","speed":"smooth accelerating zoom.","framing":"keep the circular target centered as it expands.","endState":"finish when the next visual world fills the frame."},
+    {"id":"shot-s4","category":"Specials","name":"Earth zoom out","camera":"earth zoom out.","movement":"pull upward from the starting point through street, city, landscape and planet scale.","speed":"rapid expanding zoom out.","framing":"keep the original location centered as scale grows.","endState":"finish on a planet-scale view with the starting point still implied at center."},
+    {"id":"shot-s5","category":"Specials","name":"Time-lapse","camera":"locked-camera time-lapse.","movement":"hold one fixed camera position while time moves rapidly forward.","speed":"fast time compression with a stable camera.","framing":"keep the same composition and horizon as motion passes through the frame.","endState":"finish from the same camera angle with visible passage of time."},
+    {"id":"shot-s6","category":"Specials","name":"Pass-through objects","camera":"pass-through movement.","movement":"move forward toward a visible object, surface or barrier and continue into the space beyond.","speed":"smooth centered glide.","framing":"keep the opening or surface centered as the transition point.","endState":"arrive inside the revealed space beyond."}
+  ];
+
+  function formatCameraPresetLine(preset) {
+    if (!preset) return '';
+    return `${preset.name} [${preset.category}] — Camera: ${preset.camera} Movement: ${preset.movement} Speed: ${preset.speed} Framing: ${preset.framing} End: ${preset.endState}`;
+  }
+
+  function formatCameraMovementsSummary(ids) {
+    if (!Array.isArray(ids) || !ids.length) return '';
+    return ids
+      .map((id) => CAMERA_MOVEMENTS.find((item) => item.id === id))
+      .filter(Boolean)
+      .map(formatCameraPresetLine)
+      .join('\n');
+  }
+
   const CHANNEL_GUARDRAIL_PRESETS = {
     'General Creator / Storytelling': 'Clean continuity, varied visuals, no unrequested watermarks or text',
     'Education / Explainer': 'Accurate facts only, clear visual diagrams, calm pacing',
@@ -733,7 +808,10 @@
       characterRefLock: 'Lock presenter appearance and product packaging details against saved reference frames across every cut.',
       recurringContinuityNotes: 'Keep room background, clothing, props, and product label orientation consistent across all shots.',
       clipAudioMode: 'With audio (dialogue / ambient SFX)',
-      sceneTransitionNotes: 'Cut cleanly on natural breath pauses between beats for an authentic single-creator flow.'
+      sceneTransitionNotes: 'Cut cleanly on natural breath pauses between beats for an authentic single-creator flow.',
+      oneMovePerShotRule: true,
+      selectedCameraMovements: ['shot-23', 'shot-08', 'shot-01'],
+      cameraMovementNotes: formatCameraMovementsSummary(['shot-23', 'shot-08', 'shot-01'])
     };
   }
 
@@ -864,6 +942,12 @@
       })
       .join('\n');
 
+    const defaultCameraIds = (state.topicPillar === 'Comedy / Skits')
+      ? ['shot-01', 'shot-06', 'shot-03']
+      : (state.topicPillar === 'Drama / Thriller / Mystery' || state.topicPillar === 'Storytelling / History'
+        ? ['shot-08', 'shot-14', 'shot-04']
+        : ['shot-08', 'shot-02', 'shot-01']);
+
     return {
       title,
       packSlug: toSafeSlug(title),
@@ -893,12 +977,20 @@
       characterRefLock: 'Lock cast appearance and key subject proportions using saved reference sheets before rendering video.',
       recurringContinuityNotes: 'Maintain consistent props, vehicles, signage, and location geometry from scene to scene.',
       clipAudioMode: 'With audio (dialogue / ambient SFX)',
-      sceneTransitionNotes: 'Use clean audio-led straight cuts or brief visual bridges matching each scene shift.'
+      sceneTransitionNotes: 'Use clean audio-led straight cuts or brief visual bridges matching each scene shift.',
+      oneMovePerShotRule: true,
+      selectedCameraMovements: defaultCameraIds,
+      cameraMovementNotes: formatCameraMovementsSummary(defaultCameraIds)
     };
   }
 
-  window.StoryBuilderGenerator = {
+  const exportedApi = {
     CHANNEL_GUARDRAIL_PRESETS,
+    ONE_MOVE_PER_SHOT_RULE,
+    CAMERA_MOVEMENT_CATEGORIES,
+    CAMERA_MOVEMENTS,
+    formatCameraPresetLine,
+    formatCameraMovementsSummary,
     TOPIC_PILLARS,
     TOPIC_IDEAS,
     UGC_TOPIC_IDEAS,
@@ -908,4 +1000,11 @@
     parseApproximateSeconds,
     toSafeSlug
   };
+
+  if (typeof window !== 'undefined') {
+    window.StoryBuilderGenerator = exportedApi;
+  }
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = exportedApi;
+  }
 })();

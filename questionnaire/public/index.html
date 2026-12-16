@@ -894,6 +894,24 @@
           </div>
 
           <div class="field-group">
+            <label class="field-label">Voice type (Male / Female)</label>
+            <div class="chip-group" id="voiceGenderChips" role="radiogroup" aria-label="Voice type">
+              <label class="radio-chip">
+                <input type="radio" name="voiceGender" value="Female">
+                <span>Female</span>
+              </label>
+              <label class="radio-chip">
+                <input type="radio" name="voiceGender" value="Male">
+                <span>Male</span>
+              </label>
+              <label class="radio-chip">
+                <input type="radio" name="voiceGender" value="Open / Either" checked>
+                <span>Open / Either</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="field-group">
             <label class="field-label" for="voiceStyle">Voice tone / vibe</label>
             <div class="chip-group ugc-chip-row" id="voicePresetChips">
               <button type="button" class="preset-chip" data-voice="Clear, friendly tone with natural conversational flow">Friendly &amp; conversational</button>
@@ -1110,6 +1128,27 @@
                 <span class="choice-hint">Mute or omit clip audio to layer narration and SFX cleanly in edit.</span>
               </label>
             </div>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label">Camera movement presets (46 moves across 7 categories)</label>
+            <p class="field-hint">Select one or more camera movements to use cleanly one move per shot. Each card pairs movement, speed, framing, and end-state notes separately from your scene and subject prompt.</p>
+            <label class="choice-card guardrail-card camera-rule-toggle">
+              <span class="guardrail-card-head">
+                <input type="checkbox" id="oneMovePerShotRule" name="oneMovePerShotRule" checked>
+                <span class="choice-title">One-move-per-shot rule (default)</span>
+              </span>
+              <span class="choice-hint">Keep one camera instruction per shot and keep camera motion separate from scene/subject description.</span>
+            </label>
+            <div class="camera-library-box">
+              <div class="camera-toolbar">
+                <div class="chip-group" id="cameraCategoryFilters" role="tablist" aria-label="Camera movement category filter"></div>
+                <input type="search" class="camera-search-input" id="cameraSearchInput" placeholder="Filter 46 moves (e.g. dolly, orbit, tilt, drone)...">
+              </div>
+              <div class="camera-preset-grid" id="cameraPresetGrid" role="group" aria-label="46 camera movement presets"></div>
+            </div>
+            <label class="field-label camera-notes-label" for="cameraMovementNotes">Selected camera movements &amp; shot notes</label>
+            <textarea id="cameraMovementNotes" name="cameraMovementNotes" rows="4" placeholder="Click presets above to populate exact Movement, Speed, Framing, and End-state specs, or enter your own separate camera direction."></textarea>
           </div>
 
           <div class="field-group">

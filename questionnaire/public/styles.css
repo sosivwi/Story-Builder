@@ -1603,6 +1603,132 @@ textarea:focus {
   }
 }
 
+/* Camera movement presets (Step 9) */
+.field-hint {
+  margin: 0 0 10px 0;
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+
+.camera-rule-toggle {
+  margin-bottom: 12px;
+}
+
+.camera-library-box {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-raised);
+  padding: 12px;
+  margin-bottom: 12px;
+}
+
+.camera-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-bottom: 10px;
+}
+
+.camera-search-input {
+  flex: 1 1 210px;
+  max-width: 280px;
+  min-width: 0;
+}
+
+.camera-preset-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  max-height: 310px;
+  overflow-y: auto;
+  padding: 2px;
+}
+
+.camera-preset-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  white-space: normal;
+  font-weight: 400;
+}
+
+.camera-preset-card:hover {
+  border-color: var(--border-hover);
+  background: var(--surface-subtle);
+}
+
+.camera-preset-card.is-selected {
+  border-color: var(--accent);
+  background: var(--accent-tint);
+  box-shadow: inset 0 0 0 1px var(--accent-border);
+}
+
+.camera-preset-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+}
+
+.camera-preset-name {
+  font-weight: 700;
+  font-size: var(--text-sm);
+  color: var(--text);
+}
+
+.camera-preset-badge {
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.camera-preset-card.is-selected .camera-preset-badge {
+  background: var(--surface);
+  border-color: var(--accent-border);
+  color: var(--accent);
+}
+
+.camera-preset-specs {
+  font-size: 0.78rem;
+  line-height: 1.4;
+  color: var(--text-muted);
+}
+
+.camera-preset-specs strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.camera-notes-label {
+  margin-top: 2px;
+}
+
+@media (max-width: 640px) {
+  .camera-search-input {
+    max-width: 100%;
+  }
+
+  .camera-preset-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

@@ -216,6 +216,7 @@
       .map((l) => l.trim())
       .filter(Boolean);
 
+    const voiceGenderText = String(data.voiceGender || '').trim() || 'Open / Either';
     const voiceToneText = String(data.voiceStyle || '').trim();
     const voicePaceText = String(data.voicePace || '').trim();
     const voiceEmotionText = String(data.voiceEmotion || '').trim();
@@ -250,6 +251,31 @@
     const sfxBalanceText = String(data.sfxMusicBalance || '').trim();
     const clipAudioModeText = String(data.clipAudioMode || '').trim() || 'With audio (dialogue / ambient SFX)';
     const sceneTransitionText = String(data.sceneTransitionNotes || '').trim();
+    const genLib = (typeof window !== 'undefined' && window.StoryBuilderGenerator)
+      || (typeof require === 'function' ? (() => { try { return require('./generator.js'); } catch (_) { return null; } })() : null);
+    const camCatalog = genLib && Array.isArray(genLib.CAMERA_MOVEMENTS) ? genLib.CAMERA_MOVEMENTS : [];
+    const oneMoveRuleEnabled = data.oneMovePerShotRule !== false;
+    const cameraRuleText = oneMoveRuleEnabled
+      ? 'One camera movement per shot; keep camera motion instructions strictly separate from scene and subject description.'
+      : 'Custom combined camera instructions permitted per shot.';
+    const selectedCamIds = Array.isArray(data.selectedCameraMovements) ? data.selectedCameraMovements : [];
+    const selectedCamObjects = selectedCamIds
+      .map((id) => camCatalog.find((m) => m.id === id))
+      .filter(Boolean);
+    const cameraNotesText = String(data.cameraMovementNotes || '').trim();
+    const fallbackStaticSpec = 'Static shot [Pan/Tilt] — Camera: locked-off static shot. Movement: hold one fixed camera position for the full clip. Speed: still and steady. Framing: keep the same angle, height, lens distance and composition. End: finish with the same framing and camera position.';
+
+    function resolveShotCameraInstruction(shotIdxZeroBased) {
+      if (selectedCamObjects.length && genLib && typeof genLib.formatCameraPresetLine === 'function') {
+        return genLib.formatCameraPresetLine(selectedCamObjects[shotIdxZeroBased % selectedCamObjects.length]);
+      }
+      if (cameraNotesText) {
+        const lines = cameraNotesText.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+        if (lines.length) return lines[shotIdxZeroBased % lines.length];
+      }
+      return fallbackStaticSpec;
+    }
+
     const styleLockSummary = [visualMediumText, visualColorText, `Guardrails: ${visualGuardrailText}`]
       .filter(Boolean)
       .join(' | ');
@@ -285,8 +311,14 @@
       `- **Clip Audio Return Mode**: ${clipAudioModeText}`,
       `- **Scene-to-Scene Transitions**: ${sceneTransitionText || '(Not specified)'}`,
       '',
+      '## Camera Movement & One-Move-Per-Shot Rule',
+      '',
+      `- **One-Move-Per-Shot Rule**: ${cameraRuleText}`,
+      `- **Selected Camera Presets (${selectedCamObjects.length})**:\n${cameraNotesText ? cameraNotesText.split('\n').map((l) => `  - ${l}`).join('\n') : (selectedCamObjects.length && genLib ? selectedCamObjects.map((m) => `  - ${genLib.formatCameraPresetLine(m)}`).join('\n') : `  - ${fallbackStaticSpec}`)}`,
+      '',
       '## Voice & Delivery',
       '',
+      `- **Voice Type (Male / Female)**: ${voiceGenderText}`,
       `- **Voice Tone / Vibe**: ${voiceToneText || '(Not specified)'}`,
       `- **Pacing / Delivery Speed**: ${voicePaceText || '(Not specified)'}`,
       `- **Emotional Delivery**: ${voiceEmotionText || '(Not specified)'}`,
@@ -329,6 +361,7 @@
       `# Cast & Visual Subjects — ${title}`,
       '',
       '## Global Voice & Delivery Baseline',
+      `- **Voice Type (Male / Female)**: ${voiceGenderText}`,
       `- **Tone / Vibe**: ${voiceToneText || '(Not specified)'}`,
       `- **Speed / WPS Target**: ${voicePaceText || '(Not specified)'}`,
       `- **Emotional Delivery**: ${voiceEmotionText || '(Not specified)'}`,
@@ -374,13 +407,15 @@
 
     // 4. Scenes + shots.csv + 03-flow-agent.md
     const csvRows = [
-      ['shot_id', 'scene', 'clip_name', 'platforms', 'aspect_ratio', 'est_duration_sec', 'cast_refs', 'location_ref', 'spoken_line', 'voice_delivery', 'visual_summary', 'safe_margin_notes', 'status', 'visual_style_lock', 'clip_audio_mode', 'caption_timing', 'transition_notes', 'sfx_music_balance'].join(',')
+      ['shot_id', 'scene', 'clip_name', 'platforms', 'aspect_ratio', 'est_duration_sec', 'cast_refs', 'location_ref', 'spoken_line', 'voice_delivery', 'visual_summary', 'safe_margin_notes', 'status', 'visual_style_lock', 'clip_audio_mode', 'caption_timing', 'transition_notes', 'sfx_music_balance', 'voice_gender', 'camera_movement', 'camera_rule'].join(',')
     ];
     const flowPromptBlocks = [
       `# Video Generation Prompt Sheet (Optional) — ${title}`,
       '',
       `- **Target Platforms**: ${platformText}`,
       `- **Aspect Ratio**: ${ratioText}`,
+      `- **Voice Type (Male / Female)**: ${voiceGenderText}`,
+      `- **Camera Movement Rule**: ${cameraRuleText}`,
       `- **Visual Style Lock**: ${styleLockSummary}`,
       `- **Character / Reference Sheet Lock**: ${charRefLockText || '(Not specified)'}`,
       `- **Recurring Prop / Location / Vehicle Continuity**: ${recurringContinuityText || '(Not specified)'}`,
@@ -441,20 +476,23 @@
           .filter(Boolean)
           .join(' — ');
         const safeMarginNote = 'Keep eyes, product, and captions inside 9:16 center safe area.';
+        const shotCameraSpec = resolveShotCameraInstruction(shotNum - 1);
 
         sceneMd.push(`### ${shotId} (${clipName})`);
         sceneMd.push(`- **Cast / Subject**: ${castRef} (${castObj.name || 'Subject'})`);
-        sceneMd.push(`- **Visual Action**: ${visualBase}`);
+        sceneMd.push(`- **Scene / Subject Description**: ${visualBase}`);
+        sceneMd.push(`- **Camera Movement (Separate from Scene)**: ${shotCameraSpec}`);
         sceneMd.push(`- **Audio / Spoken Beat**: ${spokenPlaceholder}`);
-        sceneMd.push(`- **Delivery Cue**: ${shotDelivery}`);
+        sceneMd.push(`- **Delivery Cue**: [${voiceGenderText}] ${shotDelivery}`);
         sceneMd.push('');
 
         flowPromptBlocks.push(`### ${clipName} (${shotId})`);
         flowPromptBlocks.push(`- **Aspect Ratio**: ${ratioText}`);
         flowPromptBlocks.push(`- **References**: ${castRef}, ${locRef}`);
         flowPromptBlocks.push(`- **Audio Return**: ${clipAudioModeText}`);
-        flowPromptBlocks.push(`- **Voice & Delivery**: ${shotDelivery}`);
-        flowPromptBlocks.push(`- **Prompt**: ${visualBase} ${styleLockSummary}. ${safeMarginNote}`);
+        flowPromptBlocks.push(`- **Voice & Delivery**: [${voiceGenderText}] ${shotDelivery}`);
+        flowPromptBlocks.push(`- **Scene / Subject**: ${visualBase} ${styleLockSummary}. ${safeMarginNote}`);
+        flowPromptBlocks.push(`- **Camera Instruction (1 move per shot)**: ${shotCameraSpec}`);
         flowPromptBlocks.push('');
 
         csvRows.push([
@@ -475,7 +513,10 @@
           clipAudioModeText,
           captionTimingText || '(Default readable chunks)',
           sceneTransitionText || '(Clean cut)',
-          sfxBalanceText || '(Speech forward)'
+          sfxBalanceText || '(Speech forward)',
+          voiceGenderText,
+          shotCameraSpec,
+          oneMoveRuleEnabled ? 'One move per shot (separate from scene/subject)' : 'Custom combined'
         ].map(csvCell).join(','));
       }
 
@@ -491,7 +532,8 @@
       '',
       `- **Source Clips**: Store raw recordings or generated clips in \`clips/\` and keep originals untouched.`,
       `- **Working Edits**: Edit trimmed copies inside \`work/\` using matched video and audio durations.`,
-      `- **Voice & Delivery QA**: Verify tone, speed, emotional arc, and clean word-timing trims (${globalDeliverySummary}${deliveryLines.length ? ` | Cues: ${deliveryLines.join(' ')}` : ''}).`,
+      `- **Voice & Delivery QA**: Verify voice type (${voiceGenderText}), tone, speed, emotional arc, and clean word-timing trims (${globalDeliverySummary}${deliveryLines.length ? ` | Cues: ${deliveryLines.join(' ')}` : ''}).`,
+      `- **Camera Movement Rule**: ${cameraRuleText}`,
       `- **Shot Pacing & Morph Check**: ${shotFramingText || 'Trim clip tails before any morphing or pose drift.'}`,
       `- **Clip Audio Mode**: ${clipAudioModeText}`,
       `- **SFX & Music Balance**: ${sfxBalanceText || 'Keep speech cleanly intelligible over music/SFX.'}`,

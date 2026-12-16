@@ -320,6 +320,7 @@
       {
         title: '6. Voice & Delivery',
         items: [
+          { q: 'Voice Type (Male / Female)', a: formatTextValue(data.voiceGender, 'Open / Either') },
           { q: 'Voice Tone / Vibe', a: formatTextValue(data.voiceStyle) },
           { q: 'Pacing / Delivery Speed or Words/Sec Target', a: formatTextValue(data.voicePace) },
           { q: 'Emotional Delivery', a: formatTextValue(data.voiceEmotion) },
@@ -344,6 +345,16 @@
       {
         title: '9. Production Notes & Optional Handoff',
         items: [
+          { q: 'One-Move-Per-Shot Camera Rule', a: data.oneMovePerShotRule === false ? 'Disabled (combined camera moves allowed)' : 'Enabled (1 camera movement per shot; keep camera motion separate from scene/subject description)' },
+          {
+            q: 'Camera Movement Presets (Speed, Framing & End-State)',
+            a: formatTextValue(
+              data.cameraMovementNotes,
+              Array.isArray(data.selectedCameraMovements) && data.selectedCameraMovements.length
+                ? data.selectedCameraMovements.join(', ')
+                : '(None selected)'
+            )
+          },
           { q: 'Clip Audio Return Mode', a: formatTextValue(data.clipAudioMode, 'With audio (dialogue / ambient SFX)') },
           { q: 'Scene-to-Scene Transition Notes', a: formatTextValue(data.sceneTransitionNotes) },
           { q: 'Flow Credit / Reference Notes', a: formatTextValue(data.flowNotes) },

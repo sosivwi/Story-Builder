@@ -151,6 +151,7 @@
       captionTimingNotes: '',
       shotFramingRules: '',
       channelGuardrails: ['Education / Explainer'],
+      voiceGender: 'Open / Either',
       voiceStyle: '',
       voicePace: '',
       voiceEmotion: '',
@@ -173,6 +174,9 @@
       locations: [createEmptyLocation()],
       recurringContinuityNotes: '',
       clipAudioMode: 'With audio (dialogue / ambient SFX)',
+      oneMovePerShotRule: true,
+      selectedCameraMovements: [],
+      cameraMovementNotes: '',
       sceneTransitionNotes: '',
       flowNotes: 'Generate one scene at a time in Google Flow and pause to report credit usage.\nMatch target aspect ratio and attach cast/location references per shot.\nSkip existing clips in clips/ without altering original files.\nEdit copies only inside work/ and run full audio/video checks before export.',
       reviewNotes: '',
@@ -190,6 +194,8 @@
   let undoRegenSnapshot = null;
   let themeMediaQuery = null;
   let storageMode = 'browser';
+  let activeCameraCategory = 'All';
+  let cameraSearchQuery = '';
 
   function resolveTheme(pref) {
     if (pref === 'light' || pref === 'dark') return pref;
@@ -267,6 +273,9 @@
   const castGuardrailWarning = document.getElementById('castGuardrailWarning');
   const readinessChecklist = document.getElementById('readinessChecklist');
   const reviewPreview = document.getElementById('reviewPreview');
+  const cameraCategoryFilters = document.getElementById('cameraCategoryFilters');
+  const cameraSearchInput = document.getElementById('cameraSearchInput');
+  const cameraPresetGrid = document.getElementById('cameraPresetGrid');
   const savedModal = document.getElementById('savedModal');
   const savedListEl = document.getElementById('savedList');
   const savedCountEl = document.getElementById('savedCount');
@@ -338,6 +347,8 @@
       || String(targetState.ugcAudience || '').trim()
       || String(targetState.ugcProblemMoment || '').trim()
       || String(targetState.ugcVisualNotes || '').trim()
+      || targetState.voiceGender === 'Male'
+      || targetState.voiceGender === 'Female'
       || String(targetState.voiceStyle || '').trim()
       || String(targetState.voicePace || '').trim()
       || String(targetState.voiceEmotion || '').trim()
@@ -350,6 +361,8 @@
       || String(targetState.sfxMusicBalance || '').trim()
       || String(targetState.characterRefLock || '').trim()
       || String(targetState.recurringContinuityNotes || '').trim()
+      || (Array.isArray(targetState.selectedCameraMovements) && targetState.selectedCameraMovements.length > 0)
+      || String(targetState.cameraMovementNotes || '').trim()
       || String(targetState.sceneTransitionNotes || '').trim()
       || String(targetState.title || '').trim()
       || String(targetState.roughIdea || '').trim()
@@ -418,6 +431,7 @@
     merged.ugcProblemMoment = String((raw && raw.ugcProblemMoment) || '');
     merged.ugcVisualSource = String((raw && raw.ugcVisualSource) || 'Product in hand');
     merged.ugcVisualNotes = String((raw && raw.ugcVisualNotes) || '');
+    merged.voiceGender = String((raw && raw.voiceGender) || 'Open / Either');
     merged.voiceStyle = String((raw && raw.voiceStyle) || '');
     merged.voicePace = String((raw && raw.voicePace) || '');
     merged.voiceEmotion = String((raw && raw.voiceEmotion) || '');
@@ -432,6 +446,9 @@
     merged.characterRefLock = String((raw && raw.characterRefLock) || '');
     merged.recurringContinuityNotes = String((raw && raw.recurringContinuityNotes) || '');
     merged.clipAudioMode = String((raw && raw.clipAudioMode) || 'With audio (dialogue / ambient SFX)');
+    merged.oneMovePerShotRule = raw && typeof raw.oneMovePerShotRule === 'boolean' ? raw.oneMovePerShotRule : true;
+    merged.selectedCameraMovements = Array.isArray(raw && raw.selectedCameraMovements) ? raw.selectedCameraMovements : [];
+    merged.cameraMovementNotes = String((raw && raw.cameraMovementNotes) || '');
     merged.sceneTransitionNotes = String((raw && raw.sceneTransitionNotes) || '');
     merged.variationIndex = Number(raw && raw.variationIndex) || 0;
     merged.visitedSteps = Array.isArray(raw && raw.visitedSteps) && raw.visitedSteps.length
@@ -561,19 +578,21 @@
       'voiceStyle', 'voicePace', 'voiceEmotion', 'voiceAccentNotes', 'voiceDeliveryNotes',
       'visualVarietyPlan', 'visualMedium', 'visualColorLighting', 'brandingMusicNotes', 'sfxMusicBalance',
       'characterRefLock', 'recurringContinuityNotes',
-      'disclosureNotes', 'customRules', 'flowNotes', 'sceneTransitionNotes', 'reviewNotes'
+      'disclosureNotes', 'customRules', 'cameraMovementNotes', 'flowNotes', 'sceneTransitionNotes', 'reviewNotes'
     ];
     for (const key of scalarFields) {
       const el = form.elements.namedItem(key);
       if (el) el.value = state[key] ?? '';
     }
 
-    const radioGroups = ['projectType', 'ugcVisualSource', 'platformBundle', 'lengthPreset', 'outlineMode', 'topicPillar', 'hookStyle', 'brandingPreset', 'clipAudioMode'];
+    const radioGroups = ['projectType', 'ugcVisualSource', 'platformBundle', 'lengthPreset', 'outlineMode', 'topicPillar', 'hookStyle', 'brandingPreset', 'voiceGender', 'clipAudioMode'];
     for (const groupName of radioGroups) {
       form.querySelectorAll(`input[name="${groupName}"]`).forEach((r) => {
         r.checked = r.value === state[groupName];
       });
     }
+    const oneMoveEl = document.getElementById('oneMovePerShotRule');
+    if (oneMoveEl) oneMoveEl.checked = state.oneMovePerShotRule !== false;
 
     form.querySelectorAll('input[name="platforms"]').forEach((cb) => {
       cb.checked = state.platforms.includes(cb.value);
@@ -646,6 +665,7 @@
 
     syncUgcUi();
     renderSuggestedTopics();
+    renderCameraLibrary();
     renderCastList();
     renderLocationsList();
     checkCastGuardrails();
@@ -671,18 +691,20 @@
       'voiceStyle', 'voicePace', 'voiceEmotion', 'voiceAccentNotes', 'voiceDeliveryNotes',
       'visualVarietyPlan', 'visualMedium', 'visualColorLighting', 'brandingMusicNotes', 'sfxMusicBalance',
       'characterRefLock', 'recurringContinuityNotes',
-      'disclosureNotes', 'customRules', 'flowNotes', 'sceneTransitionNotes', 'reviewNotes'
+      'disclosureNotes', 'customRules', 'cameraMovementNotes', 'flowNotes', 'sceneTransitionNotes', 'reviewNotes'
     ];
     for (const key of scalarFields) {
       const el = form.elements.namedItem(key);
       if (el) state[key] = el.value;
     }
 
-    const radioGroups = ['projectType', 'ugcVisualSource', 'platformBundle', 'lengthPreset', 'outlineMode', 'topicPillar', 'hookStyle', 'brandingPreset', 'clipAudioMode'];
+    const radioGroups = ['projectType', 'ugcVisualSource', 'platformBundle', 'lengthPreset', 'outlineMode', 'topicPillar', 'hookStyle', 'brandingPreset', 'voiceGender', 'clipAudioMode'];
     for (const groupName of radioGroups) {
       const checked = form.querySelector(`input[name="${groupName}"]:checked`);
       if (checked) state[groupName] = checked.value;
     }
+    const oneMoveEl = document.getElementById('oneMovePerShotRule');
+    if (oneMoveEl) state.oneMovePerShotRule = oneMoveEl.checked;
     state.ugcMode = state.projectType === 'AI UGC Ad Producer';
 
     state.platforms = Array.from(form.querySelectorAll('input[name="platforms"]:checked')).map((el) => el.value);
@@ -830,12 +852,18 @@
     const productionFields = [
       'captionTimingNotes', 'shotFramingRules', 'visualMedium', 'visualColorLighting',
       'sfxMusicBalance', 'characterRefLock', 'recurringContinuityNotes',
-      'clipAudioMode', 'sceneTransitionNotes'
+      'clipAudioMode', 'cameraMovementNotes', 'sceneTransitionNotes'
     ];
     for (const key of productionFields) {
       if (generated[key] && (incrementVariation || !String(state[key] || '').trim())) {
         state[key] = generated[key];
       }
+    }
+    if (Array.isArray(generated.selectedCameraMovements) && (incrementVariation || !Array.isArray(state.selectedCameraMovements) || !state.selectedCameraMovements.length)) {
+      state.selectedCameraMovements = [...generated.selectedCameraMovements];
+    }
+    if (typeof state.oneMovePerShotRule !== 'boolean') {
+      state.oneMovePerShotRule = true;
     }
 
     // Only confirm Step 4 (where auto-fill runs); Steps 5-8 remain unconfirmed until visited/confirmed by user
@@ -1079,7 +1107,9 @@
         return Boolean((Array.isArray(targetState.channelGuardrails) && targetState.channelGuardrails.length > 0) || String(targetState.customRules || '').trim() || String(targetState.visualVarietyPlan || '').trim() || (Array.isArray(targetState.visualPresets) && targetState.visualPresets.length > 0));
       case 6:
         return Boolean(
-          String(targetState.voiceStyle || '').trim()
+          targetState.voiceGender === 'Male'
+          || targetState.voiceGender === 'Female'
+          || String(targetState.voiceStyle || '').trim()
           || String(targetState.voicePace || '').trim()
           || String(targetState.voiceEmotion || '').trim()
           || String(targetState.voiceAccentNotes || '').trim()
@@ -1237,6 +1267,7 @@
       {
         heading: 'Voice & Delivery',
         rows: [
+          ['Voice type (Male / Female)', state.voiceGender || 'Open / Either'],
           ['Voice tone / vibe', state.voiceStyle || '(Not specified)'],
           ['Pacing / delivery speed', state.voicePace || '(Not specified)'],
           ['Emotional delivery', state.voiceEmotion || '(Not specified)'],
@@ -1267,6 +1298,10 @@
           ['Topic style, hook & CTA', [pillarDisplay, hookDisplay, state.openingHook, state.closingCta].filter(Boolean).join(' | ') || '(Not specified)'],
           ['Visual style & audio balance', [state.visualMedium, state.visualColorLighting, Array.isArray(state.visualGuardrails) ? state.visualGuardrails.join(', ') : '', state.visualVarietyPlan, state.brandingMusicNotes, state.sfxMusicBalance, state.disclosureNotes].filter(Boolean).join('\n') || '(None)'],
           ['Reference lock & recurring continuity', [state.characterRefLock, state.recurringContinuityNotes].filter(Boolean).join('\n') || '(None)'],
+          ['Camera presets & one-move rule', [
+            state.oneMovePerShotRule === false ? 'One-move-per-shot rule: Disabled' : 'One-move-per-shot rule: Enabled (separate camera motion from scene/subject)',
+            state.cameraMovementNotes || (Array.isArray(state.selectedCameraMovements) && state.selectedCameraMovements.length && gen ? gen.formatCameraMovementsSummary(state.selectedCameraMovements) : '')
+          ].filter(Boolean).join('\n') || '(None)'],
           ['Flow, audio mode & transitions', [state.clipAudioMode, state.sceneTransitionNotes, state.flowNotes, state.reviewNotes].filter(Boolean).join('\n') || '(None)']
         ]
       }
@@ -2104,6 +2139,101 @@
   bindSingleChipGroup('charRefLockChips', 'charLock', 'characterRefLock', 'characterRefLock', 7);
   bindToggleChipGroup('recurringContinuityChips', 'recurringContinuityNotes', 8);
 
+  // Event bindings: Step 9 Camera movement library & one-move-per-shot rule
+  function renderCameraLibrary() {
+    if (!cameraCategoryFilters || !cameraPresetGrid || !gen || !Array.isArray(gen.CAMERA_MOVEMENTS)) return;
+    const movements = gen.CAMERA_MOVEMENTS;
+    const categories = ['All', ...(Array.isArray(gen.CAMERA_MOVEMENT_CATEGORIES) ? gen.CAMERA_MOVEMENT_CATEGORIES : [])];
+    const selectedIds = Array.isArray(state.selectedCameraMovements) ? state.selectedCameraMovements : [];
+
+    cameraCategoryFilters.innerHTML = '';
+    categories.forEach((cat) => {
+      const count = cat === 'All' ? movements.length : movements.filter((m) => m.category === cat).length;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `preset-chip${activeCameraCategory === cat ? ' is-selected' : ''}`;
+      btn.textContent = `${cat} (${count})`;
+      btn.addEventListener('click', () => {
+        activeCameraCategory = cat;
+        renderCameraLibrary();
+      });
+      cameraCategoryFilters.appendChild(btn);
+    });
+
+    const q = cameraSearchQuery.trim().toLowerCase();
+    const visible = movements.filter((m) => {
+      if (activeCameraCategory !== 'All' && m.category !== activeCameraCategory) return false;
+      if (!q) return true;
+      return `${m.name} ${m.category} ${m.movement} ${m.speed} ${m.framing} ${m.endState}`.toLowerCase().includes(q);
+    });
+
+    cameraPresetGrid.innerHTML = '';
+    if (!visible.length) {
+      const empty = document.createElement('p');
+      empty.className = 'field-hint';
+      empty.textContent = 'No camera movements match that filter.';
+      cameraPresetGrid.appendChild(empty);
+      return;
+    }
+
+    visible.forEach((preset) => {
+      const isSelected = selectedIds.includes(preset.id);
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = `camera-preset-card${isSelected ? ' is-selected' : ''}`;
+      card.dataset.cameraId = preset.id;
+      card.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
+
+      const head = document.createElement('div');
+      head.className = 'camera-preset-head';
+      const nameEl = document.createElement('span');
+      nameEl.className = 'camera-preset-name';
+      nameEl.textContent = preset.name;
+      const badgeEl = document.createElement('span');
+      badgeEl.className = 'camera-preset-badge';
+      badgeEl.textContent = preset.category;
+      head.appendChild(nameEl);
+      head.appendChild(badgeEl);
+
+      const specs = document.createElement('div');
+      specs.className = 'camera-preset-specs';
+      [
+        ['Movement', preset.movement],
+        ['Speed', preset.speed],
+        ['Framing', preset.framing],
+        ['End', preset.endState]
+      ].forEach(([label, val], idx) => {
+        if (idx > 0) specs.appendChild(document.createTextNode(' '));
+        const strong = document.createElement('strong');
+        strong.textContent = `${label}: `;
+        specs.appendChild(strong);
+        specs.appendChild(document.createTextNode(val));
+      });
+
+      card.appendChild(head);
+      card.appendChild(specs);
+      card.addEventListener('click', () => {
+        const current = Array.isArray(state.selectedCameraMovements) ? [...state.selectedCameraMovements] : [];
+        const exists = current.includes(preset.id);
+        state.selectedCameraMovements = exists
+          ? current.filter((id) => id !== preset.id)
+          : [...current, preset.id];
+        const presetLine = gen.formatCameraPresetLine(preset);
+        toggleTextLine('cameraMovementNotes', presetLine, !exists);
+        renderCameraLibrary();
+        handleStateChanged(false, 9);
+      });
+      cameraPresetGrid.appendChild(card);
+    });
+  }
+
+  if (cameraSearchInput) {
+    cameraSearchInput.addEventListener('input', (e) => {
+      cameraSearchQuery = e.target.value || '';
+      renderCameraLibrary();
+    });
+  }
+
   // Event bindings: Step 9 Flow & QA presets
   document.getElementById('flowPresetChips').addEventListener('change', (e) => {
     const cb = e.target.closest('input[type="checkbox"]');
@@ -2157,6 +2287,7 @@
       || e.target.closest('#locationsList')
       || e.target.id === 'customCastNameInput'
       || e.target.id === 'customLocationNameInput'
+      || e.target.id === 'cameraSearchInput'
     ) {
       return;
     }
