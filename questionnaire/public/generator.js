@@ -635,22 +635,73 @@
       .trim();
   }
 
-  function parseApproximateSeconds(mainLengthText, sceneCount, shotCount) {
-    const raw = String(mainLengthText || '').toLowerCase();
-    const secMatch = raw.match(/(\d+(?:\.\d+)?)\s*(?:-\s*(\d+(?:\.\d+)?))?\s*sec/);
-    if (secMatch) {
-      const a = Number(secMatch[1]);
-      const b = secMatch[2] ? Number(secMatch[2]) : a;
-      return Math.max(12, Math.round((a + b) / 2));
-    }
-    const minMatch = raw.match(/(\d+(?:\.\d+)?)\s*(?:-\s*(\d+(?:\.\d+)?))?\s*min/);
-    if (minMatch) {
-      const a = Number(minMatch[1]);
-      const b = minMatch[2] ? Number(minMatch[2]) : a;
-      return Math.max(20, Math.round(((a + b) / 2) * 60));
+  const DURATION_PRESETS = {
+    '30-sec': { mainLength: '30 secs', targetDurationSeconds: 30, shortLength: '30 secs', sceneCount: '2', shotCount: '6' },
+    '45-sec': { mainLength: '45 secs', targetDurationSeconds: 45, shortLength: '45 secs', sceneCount: '3', shotCount: '9' },
+    '60-sec': { mainLength: '60 secs', targetDurationSeconds: 60, shortLength: '60 secs', sceneCount: '3', shotCount: '12' },
+    '2-min': { mainLength: '2 mins', targetDurationSeconds: 120, shortLength: '45 secs', sceneCount: '4', shotCount: '20' },
+    '3-min': { mainLength: '3 mins', targetDurationSeconds: 180, shortLength: '45 secs', sceneCount: '4', shotCount: '30' },
+    '5-min': { mainLength: '5 mins', targetDurationSeconds: 300, shortLength: '60 secs', sceneCount: '6', shotCount: '50' }
+  };
+
+  function parseDurationSeconds(mainLengthText, sceneCount, shotCount) {
+    const raw = String(mainLengthText || '').trim().toLowerCase();
+    if (raw) {
+      // Match MM:SS or H:MM:SS (e.g. "1:30", "0:45", "02:15")
+      const colonMatch = raw.match(/^\s*(\d+)\s*:\s*(\d{1,2})(?:\s*:\s*(\d{1,2}))?\s*$/);
+      if (colonMatch) {
+        if (colonMatch[3] !== undefined) {
+          return Math.max(5, Number(colonMatch[1]) * 3600 + Number(colonMatch[2]) * 60 + Number(colonMatch[3]));
+        }
+        return Math.max(5, Number(colonMatch[1]) * 60 + Number(colonMatch[2]));
+      }
+      // Match combined minutes + seconds (e.g. "1 min 30 sec", "2m 15s")
+      const comboMatch = raw.match(/(\d+(?:\.\d+)?)\s*(?:minutes?|mins?|m)\b[\s,]*(\d+(?:\.\d+)?)\s*(?:seconds?|secs?|s)?\b/);
+      if (comboMatch) {
+        return Math.max(5, Math.round(Number(comboMatch[1]) * 60 + Number(comboMatch[2])));
+      }
+      // Match minute values or ranges (e.g. "2 mins", "2-3 min", "1.5m")
+      const minMatch = raw.match(/(\d+(?:\.\d+)?)\s*(?:-\s*(\d+(?:\.\d+)?))?\s*(?:minutes?|mins?|m)\b/);
+      if (minMatch) {
+        const a = Number(minMatch[1]);
+        const b = minMatch[2] ? Number(minMatch[2]) : a;
+        return Math.max(10, Math.round(((a + b) / 2) * 60));
+      }
+      // Match second values or ranges (e.g. "30 secs", "45s", "30-45 sec")
+      const secMatch = raw.match(/(\d+(?:\.\d+)?)\s*(?:-\s*(\d+(?:\.\d+)?))?\s*(?:seconds?|secs?|s)\b/);
+      if (secMatch) {
+        const a = Number(secMatch[1]);
+        const b = secMatch[2] ? Number(secMatch[2]) : a;
+        return Math.max(5, Math.round((a + b) / 2));
+      }
+      // Match bare number as seconds (e.g. "90")
+      const bareMatch = raw.match(/^\s*(\d+(?:\.\d+)?)\s*$/);
+      if (bareMatch) {
+        return Math.max(5, Math.round(Number(bareMatch[1])));
+      }
     }
     const fallbackShots = Math.max(3, Number(shotCount) || (Number(sceneCount) || 3) * 3);
     return fallbackShots * 5;
+  }
+
+  function parseApproximateSeconds(mainLengthText, sceneCount, shotCount) {
+    return parseDurationSeconds(mainLengthText, sceneCount, shotCount);
+  }
+
+  function distributeShotDurations(totalSec, shotCount) {
+    const n = Math.max(1, Number(shotCount) || 1);
+    const target = Math.max(1, Math.round(Number(totalSec) || n * 5));
+    if (target >= n) {
+      const base = Math.floor(target / n);
+      const rem = target % n;
+      const out = [];
+      for (let i = 0; i < n; i += 1) {
+        out.push(base + (i < rem ? 1 : 0));
+      }
+      return out;
+    }
+    const perShot = Number((target / n).toFixed(2));
+    return Array.from({ length: n }, () => perShot);
   }
 
   function generateUgcOutline(state, variationIndex = 0) {
@@ -843,7 +894,8 @@
       flowNotes,
       platformFormattingNotes: `UGC safe framing for ${platformsSummary}: keep creator face, hands/product, and captions inside 9:16 center safe area.`,
       captionTimingNotes: 'Keep spoken lines synced to crisp 2-4 word caption chunks inside the center safe zone; place any short title callout in the opening 2 seconds.',
-      pacingNotes: `UGC voice-note pacing: ~3 spoken words/sec (~${totalWordBudget} words over ~${totalSec}s; ~${wordsPerShot} words per ${secPerShot}s shot).`,
+      targetDurationSeconds: totalSec,
+      pacingNotes: `UGC voice-note pacing: ${totalSec}s target (~3 spoken words/sec; ~${totalWordBudget} words across ${totalShots} shots; ~${wordsPerShot} words per ~${secPerShot}s shot).`,
       shotFramingRules: 'Use punchy opening cuts (1.5-2.5s), vary handheld shot sizes/angles across beats, allow a calmer ending beat, and trim clips before morphing drift.',
       visualMedium: 'Natural handheld phone camera footage (everyday realism)',
       visualColorLighting: 'Soft natural window light, true-to-life skin and object color, and clean frames free of artificial filters, text, or watermarks.',
@@ -967,7 +1019,8 @@
     ].join('\n');
 
     const platformFormattingNotes = `Formatting for ${platformsSummary}: keep subjects centered for 9:16 safe margins and captions readable.`;
-    const pacingNotes = `Target ${state.mainLength || '2-3 min'} across ${scenes} scenes and ${totalShots} shots.`;
+    const exactSeconds = parseDurationSeconds(state.mainLength, scenes, totalShots);
+    const pacingNotes = `Target ${state.mainLength || '2 mins'} (${exactSeconds}s exact runtime target across ${scenes} scenes and ${totalShots} shots).`;
 
     const voicePace = (state.topicPillar === 'Comedy / Skits')
       ? 'Crisp, upbeat pacing (~2.8-3 spoken words/sec) with clean beat pauses'
@@ -1015,6 +1068,7 @@
       flowNotes,
       platformFormattingNotes,
       captionTimingNotes: 'Sync spoken lines to 2-4 word readable caption chunks and brief title callouts inside safe margins.',
+      targetDurationSeconds: exactSeconds,
       pacingNotes,
       shotFramingRules: 'Open with fast 1.5-2.5s cuts, vary shot sizes and camera angles between cuts, hold a longer ending beat, and trim tails before morphing drift.',
       visualMedium: 'Clean grounded visual medium matched to the genre and target format',
@@ -1047,7 +1101,10 @@
     CAST_PRESETS,
     LOCATION_PRESETS,
     generatePackOutline,
+    DURATION_PRESETS,
+    parseDurationSeconds,
     parseApproximateSeconds,
+    distributeShotDurations,
     toSafeSlug
   };
 

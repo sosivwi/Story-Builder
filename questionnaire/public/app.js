@@ -55,11 +55,24 @@
   };
 
   const LENGTH_PRESETS = {
-    'quick-short': { mainLength: '30-45 sec', shortLength: '30-45 sec', sceneCount: '2', shotCount: '6' },
-    'standard-short': { mainLength: '45-60 sec', shortLength: '45-60 sec', sceneCount: '3', shotCount: '9' },
-    'mini-guide': { mainLength: '2-3 min', shortLength: '45 sec', sceneCount: '4', shotCount: '12' },
-    'deep-guide': { mainLength: '4-6 min', shortLength: '50 sec', sceneCount: '5', shotCount: '16' },
-    'long-feature': { mainLength: '8-12 min', shortLength: '60 sec', sceneCount: '7', shotCount: '24' }
+    '30-sec': { mainLength: '30 secs', targetDurationSeconds: 30, shortLength: '30 secs', sceneCount: '2', shotCount: '6' },
+    '45-sec': { mainLength: '45 secs', targetDurationSeconds: 45, shortLength: '45 secs', sceneCount: '3', shotCount: '9' },
+    '60-sec': { mainLength: '60 secs', targetDurationSeconds: 60, shortLength: '60 secs', sceneCount: '3', shotCount: '12' },
+    '2-min': { mainLength: '2 mins', targetDurationSeconds: 120, shortLength: '45 secs', sceneCount: '4', shotCount: '20' },
+    '3-min': { mainLength: '3 mins', targetDurationSeconds: 180, shortLength: '45 secs', sceneCount: '4', shotCount: '30' },
+    '5-min': { mainLength: '5 mins', targetDurationSeconds: 300, shortLength: '60 secs', sceneCount: '6', shotCount: '50' },
+    'quick-short': { mainLength: '30 secs', targetDurationSeconds: 30, shortLength: '30 secs', sceneCount: '2', shotCount: '6' },
+    'standard-short': { mainLength: '45 secs', targetDurationSeconds: 45, shortLength: '45 secs', sceneCount: '3', shotCount: '9' },
+    'mini-guide': { mainLength: '2 mins', targetDurationSeconds: 120, shortLength: '45 secs', sceneCount: '4', shotCount: '20' },
+    'deep-guide': { mainLength: '5 mins', targetDurationSeconds: 300, shortLength: '60 secs', sceneCount: '6', shotCount: '50' },
+    'long-feature': { mainLength: '10 mins', targetDurationSeconds: 600, shortLength: '60 secs', sceneCount: '7', shotCount: '60' }
+  };
+
+  const LEGACY_LENGTH_KEY_MAP = {
+    'quick-short': '30-sec',
+    'standard-short': '45-sec',
+    'mini-guide': '2-min',
+    'deep-guide': '5-min'
   };
 
   const BRANDING_PRESETS = {
@@ -129,11 +142,12 @@
       secondaryAspectRatio: '9:16 (Shorts, Reels, Stories)',
       customAspectRatio: '',
       platformFormattingNotes: 'Keep subjects inside 9:16 vertical UI safe margins\nUse clean legible captions for muted Instagram and Facebook autoplay',
-      lengthPreset: 'mini-guide',
-      mainLength: '2-3 min',
-      shortLength: '45 sec',
+      lengthPreset: '2-min',
+      mainLength: '2 mins',
+      targetDurationSeconds: 120,
+      shortLength: '45 secs',
       sceneCount: '4',
-      shotCount: '12',
+      shotCount: '20',
       pacingNotes: 'Balanced visual rhythm (5-7 sec per shot)',
       outlineMode: 'auto',
       topicPillar: 'Education / Explainers',
@@ -191,6 +205,7 @@
   let currentStep = 1;
   let viewMode = 'wizard';
   let slugEditedManually = false;
+  let shotCountManual = false;
   let channelGuardrailsManual = false;
   let undoRegenSnapshot = null;
   let themeMediaQuery = null;
@@ -431,6 +446,14 @@
     merged.ugcProblemMoment = String((raw && raw.ugcProblemMoment) || '');
     merged.ugcVisualSource = String((raw && raw.ugcVisualSource) || 'Product in hand');
     merged.ugcVisualNotes = String((raw && raw.ugcVisualNotes) || '');
+    if (merged.lengthPreset && LEGACY_LENGTH_KEY_MAP[merged.lengthPreset]) {
+      merged.lengthPreset = LEGACY_LENGTH_KEY_MAP[merged.lengthPreset];
+    }
+    merged.targetDurationSeconds = Number(raw && raw.targetDurationSeconds) > 0
+      ? Number(raw.targetDurationSeconds)
+      : (gen && typeof gen.parseDurationSeconds === 'function'
+        ? gen.parseDurationSeconds(merged.mainLength, merged.sceneCount, merged.shotCount)
+        : 120);
     merged.voiceGender = String((raw && raw.voiceGender) || 'Open / Either');
     merged.voiceStyle = String((raw && raw.voiceStyle) || '');
     merged.voicePace = String((raw && raw.voicePace) || '');
@@ -713,6 +736,9 @@
     state.visualGuardrails = Array.from(form.querySelectorAll('input[name="visualGuardrails"]:checked')).map((el) => el.value);
     const checkedGuardrails = Array.from(form.querySelectorAll('input[name="channelGuardrails"]:checked')).map((el) => el.value);
     state.channelGuardrails = checkedGuardrails.length ? checkedGuardrails : ['None / Custom Only'];
+    if (gen && typeof gen.parseDurationSeconds === 'function') {
+      state.targetDurationSeconds = gen.parseDurationSeconds(state.mainLength, state.sceneCount, state.shotCount);
+    }
   }
 
   function renderSuggestedTopics() {
@@ -848,6 +874,9 @@
     }
     if (isUgcMode() || !String(state.pacingNotes || '').trim() || state.pacingNotes === 'Balanced visual rhythm (5-7 sec per shot)') {
       state.pacingNotes = generated.pacingNotes;
+    }
+    if (generated.targetDurationSeconds) {
+      state.targetDurationSeconds = generated.targetDurationSeconds;
     }
     const productionFields = [
       'captionTimingNotes', 'shotFramingRules', 'visualMedium', 'visualColorLighting',
@@ -1239,7 +1268,7 @@
         rows: [
           ['Project type & series', [projectTypeDisplay, state.seriesName].filter(Boolean).join(' | ') || '(Standalone)'],
           ['Platforms & screen shape', `${platformsDisplay || '(None)'} (${ratioDisplay || 'Not specified'})`],
-          ['Length & shots', `${state.mainLength || '(unset)'} (${state.sceneCount || '?'} scenes, ${state.shotCount || '?'} shots)`]
+          ['Length & shots', `${state.mainLength || '(unset)'} (${state.targetDurationSeconds || (gen ? gen.parseDurationSeconds(state.mainLength, state.sceneCount, state.shotCount) : 120)}s target across ${state.sceneCount || '?'} scenes, ${state.shotCount || '?'} shots)`]
         ]
       }
     ];
@@ -1924,13 +1953,49 @@
     const preset = LENGTH_PRESETS[radio.value];
     if (preset) {
       state.mainLength = preset.mainLength;
+      state.targetDurationSeconds = preset.targetDurationSeconds;
       state.shortLength = preset.shortLength;
       state.sceneCount = preset.sceneCount;
       state.shotCount = preset.shotCount;
+      shotCountManual = false;
       syncFormFromState();
     }
     handleStateChanged(false, 3);
   });
+
+  const mainLengthInput = document.getElementById('mainLength');
+  if (mainLengthInput) {
+    mainLengthInput.addEventListener('input', (e) => {
+      const val = e.target.value;
+      state.mainLength = val;
+      const normalizedVal = String(val || '').trim().toLowerCase();
+      const matchingEntry = Object.entries(LENGTH_PRESETS).find(([key, p]) => !LEGACY_LENGTH_KEY_MAP[key] && p.mainLength.toLowerCase() === normalizedVal);
+      if (matchingEntry) {
+        state.lengthPreset = matchingEntry[0];
+      } else {
+        state.lengthPreset = 'custom';
+      }
+      form.querySelectorAll('input[name="lengthPreset"]').forEach((r) => {
+        r.checked = r.value === state.lengthPreset;
+      });
+      if (gen && typeof gen.parseDurationSeconds === 'function') {
+        state.targetDurationSeconds = gen.parseDurationSeconds(val, state.sceneCount, state.shotCount);
+        if (!shotCountManual && normalizedVal) {
+          const minShots = Math.max(2, Number(state.sceneCount) || 2);
+          state.shotCount = String(Math.max(minShots, Math.min(120, Math.round(state.targetDurationSeconds / 6))));
+          const shotEl = document.getElementById('shotCount');
+          if (shotEl) shotEl.value = state.shotCount;
+        }
+      }
+    });
+  }
+
+  const shotCountInput = document.getElementById('shotCount');
+  if (shotCountInput) {
+    shotCountInput.addEventListener('input', () => {
+      shotCountManual = true;
+    });
+  }
 
   document.getElementById('pacingPresetChips').addEventListener('change', (e) => {
     const cb = e.target.closest('input[type="checkbox"]');
@@ -2410,7 +2475,11 @@
     clearStoredDrafts();
     state = createDefaultState();
     slugEditedManually = false;
+    shotCountManual = false;
     channelGuardrailsManual = false;
+    activeCameraCategory = 'All';
+    cameraSearchQuery = '';
+    if (cameraSearchInput) cameraSearchInput.value = '';
     undoRegenSnapshot = null;
     document.querySelectorAll('details.advanced-details, details.item-advanced').forEach((d) => {
       d.open = false;

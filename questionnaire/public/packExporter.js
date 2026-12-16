@@ -164,20 +164,49 @@
   }
 
   function approxSeconds(mainLengthText, scenes, shots) {
-    const raw = String(mainLengthText || '').toLowerCase();
-    const secMatch = raw.match(/(\d+(?:\.\d+)?)\s*(?:-\s*(\d+(?:\.\d+)?))?\s*sec/);
-    if (secMatch) {
-      const a = Number(secMatch[1]);
-      const b = secMatch[2] ? Number(secMatch[2]) : a;
-      return Math.max(12, Math.round((a + b) / 2));
-    }
-    const minMatch = raw.match(/(\d+(?:\.\d+)?)\s*(?:-\s*(\d+(?:\.\d+)?))?\s*min/);
-    if (minMatch) {
-      const a = Number(minMatch[1]);
-      const b = minMatch[2] ? Number(minMatch[2]) : a;
-      return Math.max(20, Math.round(((a + b) / 2) * 60));
+    const raw = String(mainLengthText || '').trim().toLowerCase();
+    if (raw) {
+      const colonMatch = raw.match(/^\s*(\d+)\s*:\s*(\d{1,2})(?:\s*:\s*(\d{1,2}))?\s*$/);
+      if (colonMatch) {
+        if (colonMatch[3] !== undefined) {
+          return Math.max(5, Number(colonMatch[1]) * 3600 + Number(colonMatch[2]) * 60 + Number(colonMatch[3]));
+        }
+        return Math.max(5, Number(colonMatch[1]) * 60 + Number(colonMatch[2]));
+      }
+      const comboMatch = raw.match(/(\d+(?:\.\d+)?)\s*(?:minutes?|mins?|m)\b[\s,]*(\d+(?:\.\d+)?)\s*(?:seconds?|secs?|s)?\b/);
+      if (comboMatch) {
+        return Math.max(5, Math.round(Number(comboMatch[1]) * 60 + Number(comboMatch[2])));
+      }
+      const minMatch = raw.match(/(\d+(?:\.\d+)?)\s*(?:-\s*(\d+(?:\.\d+)?))?\s*(?:minutes?|mins?|m)\b/);
+      if (minMatch) {
+        const a = Number(minMatch[1]);
+        const b = minMatch[2] ? Number(minMatch[2]) : a;
+        return Math.max(10, Math.round(((a + b) / 2) * 60));
+      }
+      const secMatch = raw.match(/(\d+(?:\.\d+)?)\s*(?:-\s*(\d+(?:\.\d+)?))?\s*(?:seconds?|secs?|s)\b/);
+      if (secMatch) {
+        const a = Number(secMatch[1]);
+        const b = secMatch[2] ? Number(secMatch[2]) : a;
+        return Math.max(5, Math.round((a + b) / 2));
+      }
+      const bareMatch = raw.match(/^\s*(\d+(?:\.\d+)?)\s*$/);
+      if (bareMatch) {
+        return Math.max(5, Math.round(Number(bareMatch[1])));
+      }
     }
     return Math.max(15, shots * 5);
+  }
+
+  function allocateShotDurations(totalSec, shots) {
+    const n = Math.max(1, Number(shots) || 1);
+    const target = Math.max(1, Math.round(Number(totalSec) || n * 5));
+    if (target >= n) {
+      const base = Math.floor(target / n);
+      const rem = target % n;
+      return Array.from({ length: n }, (_, i) => base + (i < rem ? 1 : 0));
+    }
+    const perShot = Number((target / n).toFixed(2));
+    return Array.from({ length: n }, () => perShot);
   }
 
   function buildPackFiles(state) {
@@ -203,8 +232,12 @@
       : [{ name: 'Main Location', environment: 'Everyday setting', lighting: 'Natural light', paletteProps: 'Clean background', continuityNotes: 'Keep framing consistent' }];
 
     const { scenes, shots, allocs } = computeAllocations(data.sceneCount, data.shotCount);
-    const totalSec = approxSeconds(data.mainLength, scenes, shots);
-    const secPerShot = Math.max(3, Math.round(totalSec / shots));
+    const totalSec = Number(data.targetDurationSeconds) > 0
+      ? Math.round(Number(data.targetDurationSeconds))
+      : approxSeconds(data.mainLength, scenes, shots);
+    const shotDurations = allocateShotDurations(totalSec, shots);
+    const plannedSumSec = Math.round(shotDurations.reduce((acc, d) => acc + d, 0) * 100) / 100;
+    const durationDisplay = String(data.mainLength || '').trim() || `${totalSec} secs`;
 
     const outlineLines = String(data.outlineNotes || '')
       .split(/\r?\n/)
@@ -293,11 +326,18 @@
     const readmeParts = [
       `# ${title}`,
       '',
+      '## Antigravity Execution Directive (Self-Contained Pack-First Mode)',
+      '',
+      '- **Use All Details Directly From This Pack**: Read `README.md`, `00-cast.md`, `01-locations.md`, `02-scene-NN.md`, `03-flow-agent.md`, `shots.csv`, `04-antigravity.md`, and `questionnaire.json` directly.',
+      '- **Auto-Complete Missing / Placeholder Items**: Fill any open beat placeholders, shot prompts, or formatting details automatically using strictly the supplied facts, chosen duration, voice settings, camera moves, and guardrails in this pack.',
+      '- **Do Not Re-Ask Answered Questions**: Never ask the user for information already captured in these files; pause ONLY if genuinely blocked (login, CAPTCHA, policy block) or before spending paid credits.',
+      '',
       `- **Project Type**: ${data.projectType || 'Standalone video'}${data.customProjectType ? ` (${data.customProjectType})` : ''}`,
       data.seriesName ? `- **Series**: ${data.seriesName}${data.episodeLabel ? ` — ${data.episodeLabel}` : ''}` : null,
       `- **Target Platforms**: ${platformText}`,
       `- **Aspect Ratios**: ${ratioText}${data.secondaryAspectRatio && data.secondaryAspectRatio !== 'None (Single ratio only)' ? ` (Secondary: ${data.secondaryAspectRatio})` : ''}`,
-      `- **Target Length & Scope**: ${data.mainLength || 'Unset'} (${scenes} scenes, ${shots} shots)`,
+      `- **Target Length & Scope**: ${durationDisplay} (${totalSec}s target across ${scenes} scenes, ${shots} shots)`,
+      `- **Target vs. Actual Assembled Duration Rule**: Target runtime is **${totalSec}s** (${durationDisplay}); planned ` + '`shots.csv`' + ` sum is **${plannedSumSec}s**. Verify final assembled video duration in ` + '`final/`' + ` matches **${totalSec}s** instead of falling short.`,
       `- **Channel Guardrails**: ${guardrails}`,
       data.customRules ? `- **Custom Rules**: ${data.customRules}` : null,
       '',
@@ -416,13 +456,15 @@
 
     // 4. Scenes + shots.csv + 03-flow-agent.md
     const csvRows = [
-      ['shot_id', 'scene', 'clip_name', 'platforms', 'aspect_ratio', 'est_duration_sec', 'cast_refs', 'location_ref', 'spoken_line', 'voice_delivery', 'visual_summary', 'safe_margin_notes', 'status', 'visual_style_lock', 'clip_audio_mode', 'caption_timing', 'transition_notes', 'sfx_music_balance', 'voice_gender', 'camera_movement', 'camera_rule', 'cartoon_style_preset'].join(',')
+      ['shot_id', 'scene', 'clip_name', 'platforms', 'aspect_ratio', 'est_duration_sec', 'cast_refs', 'location_ref', 'spoken_line', 'voice_delivery', 'visual_summary', 'safe_margin_notes', 'status', 'visual_style_lock', 'clip_audio_mode', 'caption_timing', 'transition_notes', 'sfx_music_balance', 'voice_gender', 'camera_movement', 'camera_rule', 'cartoon_style_preset', 'target_total_sec'].join(',')
     ];
     const flowPromptBlocks = [
       `# Video Generation Prompt Sheet (Optional) — ${title}`,
       '',
+      '- **Execution Directive**: Use all pack inputs directly, auto-fill any remaining visual beats without re-asking answered questions, enforce one camera movement per shot (kept separate from scene/subject), and pause only before spending paid credits or on sign-in/CAPTCHA blocks.',
       `- **Target Platforms**: ${platformText}`,
       `- **Aspect Ratio**: ${ratioText}`,
+      `- **Target Total Runtime**: ${totalSec}s (${durationDisplay}; planned shot sum: ${plannedSumSec}s) — keep clips and trims aligned so assembled video hits ${totalSec}s without falling short.`,
       `- **Cartoon Visual Style Preset**: ${cartoonPresetText}`,
       `- **Voice Type (Male / Female)**: ${voiceGenderText}`,
       `- **Camera Movement Rule**: ${cameraRuleText}`,
@@ -443,8 +485,8 @@
       const sceneDelivery = resolveSceneDeliveryCue(alloc.sceneIndex);
       const sceneLoc = locationsList[idx % locationsList.length];
       const locRef = `LOC_${String((idx % locationsList.length) + 1).padStart(2, '0')}`;
-      const sceneDur = alloc.count * secPerShot;
-      const wordBudget = sceneDur * 3;
+      const sceneDur = Math.round(shotDurations.slice(alloc.start - 1, alloc.end).reduce((acc, d) => acc + d, 0) * 100) / 100;
+      const wordBudget = Math.round(sceneDur * 3);
 
       const sceneMd = [
         `# Scene ${sceneTag} — ${title}`,
@@ -471,6 +513,7 @@
       for (let shotNum = alloc.start; shotNum <= alloc.end; shotNum += 1) {
         const shotId = `S${sceneTag}-${String(shotNum).padStart(3, '0')}`;
         const clipName = `CLIP ${String(shotNum).padStart(3, '0')}`;
+        const shotDur = shotDurations[shotNum - 1] || 5;
         const castIdx = (shotNum - 1) % castList.length;
         const castObj = castList[castIdx];
         const castRef = `CAST_${String(castIdx + 1).padStart(2, '0')}`;
@@ -480,7 +523,7 @@
         const spokenPlaceholder = idx === 0 && shotNum === alloc.start && data.openingHook
           ? data.openingHook
           : (isUgc
-            ? `[Spoken voice-note beat ~${secPerShot * 3} words: stay strictly on supplied facts]`
+            ? `[Spoken voice-note beat ~${Math.round(shotDur * 3)} words: stay strictly on supplied facts]`
             : `[Action / voiceover beat for ${shotId}]`);
         const shotDelivery = [globalDeliverySummary, sceneDelivery !== globalDeliverySummary ? sceneDelivery : null]
           .filter(Boolean)
@@ -511,7 +554,7 @@
           clipName,
           platformText,
           ratioText,
-          secPerShot,
+          shotDur,
           castRef,
           locRef,
           spokenPlaceholder,
@@ -527,7 +570,8 @@
           voiceGenderText,
           shotCameraSpec,
           oneMoveRuleEnabled ? 'One move per shot (separate from scene/subject)' : 'Custom combined',
-          cartoonPresetObj && cartoonPresetObj.id !== 'none' ? cartoonPresetObj.label : 'Standard'
+          cartoonPresetObj && cartoonPresetObj.id !== 'none' ? cartoonPresetObj.label : 'Standard',
+          totalSec
         ].map(csvCell).join(','));
       }
 
@@ -541,6 +585,8 @@
     const assemblyMd = [
       `# Assembly & QA Guide (Optional) — ${title}`,
       '',
+      `- **Execution Directive**: Pull all project specs, cast, voice, camera, style, and timing directly from this self-contained pack, complete any missing beat/script placeholders automatically, never re-ask already-answered details, and pause only if blocked or before spending paid credits.`,
+      `- **Target vs. Actual Assembled Duration Check**: Target duration is **${totalSec}s** (${durationDisplay}); planned \`shots.csv\` duration sum is **${plannedSumSec}s**. Compare ` + '`ffprobe`' + ` runtime of every assembled video in \`final/\` against **${totalSec}s** so the final video matches intended length instead of falling short.`,
       `- **Source Clips**: Store raw recordings or generated clips in \`clips/\` and keep originals untouched.`,
       `- **Working Edits**: Edit trimmed copies inside \`work/\` using matched video and audio durations.`,
       `- **Voice & Delivery QA**: Verify voice type (${voiceGenderText}), tone, speed, emotional arc, and clean word-timing trims (${globalDeliverySummary}${deliveryLines.length ? ` | Cues: ${deliveryLines.join(' ')}` : ''}).`,

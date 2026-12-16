@@ -276,11 +276,16 @@
         title: '3. Length, Pacing & Shot Count',
         items: [
           { q: 'Main Video Target Length', a: formatTextValue(data.mainLength) },
+          {
+            q: 'Target Duration (Exact Seconds)',
+            a: `${data.targetDurationSeconds || (typeof window !== 'undefined' && window.StoryBuilderGenerator && window.StoryBuilderGenerator.parseDurationSeconds ? window.StoryBuilderGenerator.parseDurationSeconds(data.mainLength, data.sceneCount, data.shotCount) : '(Derived on export)')}s`
+          },
           { q: 'Short-Form Cut Target Length', a: formatTextValue(data.shortLength, '(N/A)') },
           { q: 'Estimated Scene Count', a: formatTextValue(data.sceneCount) },
           { q: 'Target Shot Count', a: formatTextValue(data.shotCount) },
           { q: 'Hook Timing & Pacing Notes', a: formatTextValue(data.pacingNotes) },
-          { q: 'Shot Pacing & Framing Rules', a: formatTextValue(data.shotFramingRules) }
+          { q: 'Shot Pacing & Framing Rules', a: formatTextValue(data.shotFramingRules) },
+          { q: 'Target vs. Assembled Duration Rule', a: 'Ensure per-shot trims and assembled runtime match the chosen target duration rather than cutting short or dropping scenes.' }
         ]
       },
       {

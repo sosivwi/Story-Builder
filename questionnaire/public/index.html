@@ -475,34 +475,44 @@
           </div>
 
           <div class="field-group">
-            <label class="field-label">Video length preset</label>
-            <div class="choice-grid" id="lengthPresetGrid" role="radiogroup" aria-label="Length and shot count preset">
+            <label class="field-label">Target duration preset</label>
+            <div class="choice-grid three-col-cards" id="lengthPresetGrid" role="radiogroup" aria-label="Target duration preset">
               <label class="choice-card">
-                <input type="radio" name="lengthPreset" value="quick-short">
-                <span class="choice-title">Quick clip (30-45 sec)</span>
-                <span class="choice-hint">2 scenes, 6 shots (fast hook or skit).</span>
+                <input type="radio" name="lengthPreset" value="30-sec">
+                <span class="choice-title">30 secs</span>
+                <span class="choice-hint">2 scenes, 6 shots (~5s/shot).</span>
               </label>
               <label class="choice-card">
-                <input type="radio" name="lengthPreset" value="standard-short">
-                <span class="choice-title">Short video (45-60 sec)</span>
-                <span class="choice-hint">3 scenes, 9 shots (Reels &amp; Shorts sweet spot).</span>
+                <input type="radio" name="lengthPreset" value="45-sec">
+                <span class="choice-title">45 secs</span>
+                <span class="choice-hint">3 scenes, 9 shots (~5s/shot).</span>
               </label>
               <label class="choice-card">
-                <input type="radio" name="lengthPreset" value="mini-guide" checked>
-                <span class="choice-title">Standard video (2-3 min)</span>
-                <span class="choice-hint">4 scenes, 12 shots + 45 sec vertical cut.</span>
+                <input type="radio" name="lengthPreset" value="60-sec">
+                <span class="choice-title">60 secs</span>
+                <span class="choice-hint">3 scenes, 12 shots (~5s/shot).</span>
               </label>
               <label class="choice-card">
-                <input type="radio" name="lengthPreset" value="deep-guide">
-                <span class="choice-title">Longer story (4-6 min)</span>
-                <span class="choice-hint">5 scenes, 16 shots + 50 sec vertical cut.</span>
+                <input type="radio" name="lengthPreset" value="2-min" checked>
+                <span class="choice-title">2 mins</span>
+                <span class="choice-hint">4 scenes, 20 shots (~6s/shot) + 45s cut.</span>
+              </label>
+              <label class="choice-card">
+                <input type="radio" name="lengthPreset" value="3-min">
+                <span class="choice-title">3 mins</span>
+                <span class="choice-hint">4 scenes, 30 shots (~6s/shot) + 45s cut.</span>
+              </label>
+              <label class="choice-card">
+                <input type="radio" name="lengthPreset" value="5-min">
+                <span class="choice-title">5 mins</span>
+                <span class="choice-hint">6 scenes, 50 shots (~6s/shot) + 60s cut.</span>
               </label>
             </div>
           </div>
 
           <div class="field-group">
-            <label class="field-label" for="mainLength">Custom length (optional)</label>
-            <input type="text" id="mainLength" name="mainLength" placeholder="e.g. 2-3 min, 90 sec, or 8 min">
+            <label class="field-label" for="mainLength">Custom timing / exact target duration</label>
+            <input type="text" id="mainLength" name="mainLength" placeholder="e.g. 30 secs, 75 secs, 1 min 30 sec, 2 mins, or 5 mins">
           </div>
 
           <details class="advanced-details">
