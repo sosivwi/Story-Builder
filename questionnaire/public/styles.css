@@ -144,7 +144,7 @@ code {
   align-items: center;
   gap: 10px;
   flex-wrap: nowrap;
-  flex-shrink: 0;
+  flex: 0 1 auto;
   min-width: 0;
   max-width: 100%;
 }
@@ -156,21 +156,22 @@ code {
   color: var(--text);
   text-decoration: none;
   white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .save-indicator {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+  display: inline-block;
   padding: 4px 10px;
   border-radius: 999px;
   background: var(--surface-subtle);
   border: 1px solid var(--border);
   font-size: 0.78rem;
-  line-height: 1.2;
+  line-height: 1.25;
   color: var(--text-muted);
   white-space: nowrap;
-  max-width: 175px;
+  max-width: 215px;
+  min-width: 0;
+  flex-shrink: 1;
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -191,14 +192,7 @@ code {
   min-width: 0;
   max-width: 100%;
   flex: 1 1 auto;
-  overflow-x: auto;
-  scrollbar-width: none;
-  -ms-overflow-style: none;
-  padding: 3px 2px;
-}
-
-.topbar-controls::-webkit-scrollbar {
-  display: none;
+  padding: 2px 0;
 }
 
 .topbar-modes,
@@ -1417,11 +1411,11 @@ textarea:focus {
 }
 
 /* Responsive */
-@media (max-width: 1120px) {
+@media (max-width: 1239px) {
   .topbar-inner {
     padding: 10px 16px;
     flex-wrap: wrap;
-    gap: 8px;
+    gap: 8px 12px;
   }
 
   .brand-group {
@@ -1429,10 +1423,23 @@ textarea:focus {
     justify-content: space-between;
   }
 
+  .save-indicator {
+    max-width: none;
+  }
+
   .topbar-controls {
-    justify-content: flex-start;
+    justify-content: space-between;
     width: 100%;
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 0;
+  }
+
+  .topbar-modes,
+  .topbar-actions {
+    flex-wrap: wrap;
+    flex-shrink: 1;
+    max-width: 100%;
   }
 }
 
@@ -1487,8 +1494,61 @@ textarea:focus {
     gap: 8px;
   }
 
+  .brand-group {
+    flex-wrap: wrap;
+    gap: 6px 10px;
+  }
+
   .save-indicator {
-    max-width: 160px;
+    max-width: 100%;
+  }
+
+  .topbar-controls {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .topbar-modes {
+    flex-direction: column;
+    align-items: stretch;
+    width: 100%;
+    gap: 6px;
+  }
+
+  .topbar .segmented {
+    width: 100%;
+    height: auto;
+    min-height: 38px;
+  }
+
+  .topbar .segmented-option {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .topbar .segmented-option span {
+    width: 100%;
+    height: auto;
+    min-height: 32px;
+    padding: 4px 6px;
+  }
+
+  .topbar-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    width: 100%;
+  }
+
+  .topbar .topbar-actions button {
+    width: 100%;
+    height: auto;
+    min-height: 40px;
+    padding: 8px 8px;
+    line-height: 1.2;
+    white-space: normal;
+    text-align: center;
   }
 
   .handoff-actions button,
@@ -1533,6 +1593,12 @@ textarea:focus {
   .placement-grid,
   .checklist-grid,
   .idea-action-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 359px) {
+  .topbar-actions {
     grid-template-columns: 1fr;
   }
 }
