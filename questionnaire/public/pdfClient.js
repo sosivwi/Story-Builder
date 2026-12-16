@@ -266,6 +266,7 @@
         items: [
           { q: 'Target Platforms', a: combinedPlatforms },
           { q: 'Target Placements & Formats', a: placements },
+          { q: 'Target Video Resolution', a: formatTextValue(data.outputResolution, '1080p') },
           { q: 'Primary Aspect Ratio', a: primaryRatioText },
           { q: 'Secondary / Adapted Aspect Ratio', a: formatTextValue(data.secondaryAspectRatio, '(Single aspect ratio only)') },
           { q: 'Vertical Safe-Framing & Captions Notes', a: formatTextValue(data.platformFormattingNotes) },

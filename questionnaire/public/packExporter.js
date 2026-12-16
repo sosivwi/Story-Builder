@@ -220,6 +220,7 @@
     ];
     const platformText = platforms.length ? platforms.join(', ') : 'YouTube, Instagram, Facebook';
     const ratioText = [data.primaryAspectRatio, data.customAspectRatio].filter((v) => String(v || '').trim()).join(' | ') || '16:9 / 9:16';
+    const resolutionText = String(data.outputResolution || '').trim() || '1080p';
     const guardrails = Array.isArray(data.channelGuardrails) && data.channelGuardrails.length
       ? data.channelGuardrails.join(', ')
       : 'None / Custom Only';
@@ -339,15 +340,17 @@
     const readmeParts = [
       `# ${title}`,
       '',
-      '## Antigravity Execution Directive (Self-Contained Pack-First Mode)',
+      '## Antigravity Execution Directive & Google Flow Credit-Spend Authorization',
       '',
       '- **Use All Details Directly From This Pack**: Read `README.md`, `00-cast.md`, `01-locations.md`, `02-scene-NN.md`, `03-flow-agent.md`, `shots.csv`, `04-antigravity.md`, and `questionnaire.json` directly.',
-      '- **Auto-Complete Missing / Placeholder Items**: Fill any open beat placeholders, shot prompts, or formatting details automatically using strictly the supplied facts, chosen duration, voice settings, camera moves, and guardrails in this pack.',
-      '- **Do Not Re-Ask Answered Questions**: Never ask the user for information already captured in these files; pause ONLY if genuinely blocked (login, CAPTCHA, policy block) or before spending paid credits.',
+      `- **Google Flow Credit-Spend Pre-Authorized**: Exporting this pack explicitly authorizes Antigravity to unpack, prepare files, and proceed directly with Google Flow clip generation at **${resolutionText}** (${ratioText}, <= ${maxClipSec}s per clip) using these pack inputs **without stopping to ask permission questions (such as "Would you like me to proceed?") or pausing before credit spend**.`,
+      '- **Auto-Complete Missing / Placeholder Items**: Fill any open beat placeholders, shot prompts, or formatting details automatically using strictly the supplied facts, chosen duration, resolution, voice settings, camera moves, and guardrails in this pack.',
+      '- **Only Stop on Hard Technical Blocks**: Never ask the user for information already present in this pack; pause ONLY on hard technical blocks (login/sign-in required, CAPTCHA challenge, policy violation, or zero remaining quota).',
       '',
       `- **Project Type**: ${data.projectType || 'Standalone video'}${data.customProjectType ? ` (${data.customProjectType})` : ''}`,
       data.seriesName ? `- **Series**: ${data.seriesName}${data.episodeLabel ? ` — ${data.episodeLabel}` : ''}` : null,
       `- **Target Platforms**: ${platformText}`,
+      `- **Target Video Resolution**: ${resolutionText}`,
       `- **Aspect Ratios**: ${ratioText}${data.secondaryAspectRatio && data.secondaryAspectRatio !== 'None (Single ratio only)' ? ` (Secondary: ${data.secondaryAspectRatio})` : ''}`,
       `- **Target Length & Scope**: ${durationDisplay} (${totalSec}s target across ${scenes} scenes, ${shots} flexible clips averaging ${clipRangeLabel})`,
       `- **Max Single-Clip Ceiling**: ${maxClipModelLabel} — upper ceiling only (individual clips can be shorter based on pacing/shot count; minimum ${minClipCount} clips required so no clip exceeds ${maxClipSec}s)`,
@@ -471,13 +474,17 @@
 
     // 4. Scenes + shots.csv + 03-flow-agent.md
     const csvRows = [
-      ['shot_id', 'scene', 'clip_name', 'platforms', 'aspect_ratio', 'est_duration_sec', 'cast_refs', 'location_ref', 'spoken_line', 'voice_delivery', 'visual_summary', 'safe_margin_notes', 'status', 'visual_style_lock', 'clip_audio_mode', 'caption_timing', 'transition_notes', 'sfx_music_balance', 'voice_gender', 'camera_movement', 'camera_rule', 'cartoon_style_preset', 'target_total_sec', 'max_clip_sec', 'min_clip_count', 'clip_breakdown'].join(',')
+      ['shot_id', 'scene', 'clip_name', 'platforms', 'aspect_ratio', 'est_duration_sec', 'cast_refs', 'location_ref', 'spoken_line', 'voice_delivery', 'visual_summary', 'safe_margin_notes', 'status', 'visual_style_lock', 'clip_audio_mode', 'caption_timing', 'transition_notes', 'sfx_music_balance', 'voice_gender', 'camera_movement', 'camera_rule', 'cartoon_style_preset', 'target_total_sec', 'max_clip_sec', 'min_clip_count', 'clip_breakdown', 'resolution'].join(',')
     ];
+    const normalizedFlowNotes = data.flowNotes
+      ? data.flowNotes.replace(/and pause to report credit usage\./gi, 'and report credit usage inline without pausing to ask permission before credit spend.')
+      : '';
     const flowPromptBlocks = [
       `# Video Generation Prompt Sheet (Optional) — ${title}`,
       '',
-      '- **Execution Directive**: Use all pack inputs directly, auto-fill any remaining visual beats without re-asking answered questions, enforce one camera movement per shot (kept separate from scene/subject), and pause only before spending paid credits or on sign-in/CAPTCHA blocks.',
+      `- **Pre-Authorized Credit Spend & Direct Execution**: This pack explicitly authorizes Antigravity to execute Google Flow generation at **${resolutionText}** (${ratioText}, <= ${maxClipSec}s/clip) and auto-complete any remaining visual beats directly from pack inputs without asking confirmation or credit-spend permission questions (pause only on sign-in, CAPTCHA, policy rejection, or zero remaining quota).`,
       `- **Target Platforms**: ${platformText}`,
+      `- **Target Video Resolution**: ${resolutionText}`,
       `- **Aspect Ratio**: ${ratioText}`,
       `- **Max Clip Duration Ceiling**: ${maxClipModelLabel} — ceiling only (shorter clips such as 3-8s allowed per shot pacing; minimum ${minClipCount} clips required; planned ${shots} clips at ${clipRangeLabel}, keeping every clip <= ${maxClipSec}s).`,
       `- **Per-Clip Duration Breakdown**: ${clipBreakdown}`,
@@ -492,7 +499,7 @@
       `- **Clip Audio Return Mode**: ${clipAudioModeText}`,
       `- **Scene Transitions**: ${sceneTransitionText || '(Not specified)'}`,
       `- **Voice & Delivery Baseline**: ${globalDeliverySummary}`,
-      data.flowNotes ? `- **Generation Notes**:\n${data.flowNotes.split('\n').map((l) => `  - ${l}`).join('\n')}` : '',
+      normalizedFlowNotes ? `- **Generation Notes**:\n${normalizedFlowNotes.split('\n').map((l) => `  - ${l}`).join('\n')}` : '',
       ''
     ];
 
@@ -511,7 +518,7 @@
         `- **Goal / Beat**: ${sceneGoal}`,
         `- **Location**: ${locRef} (${sceneLoc.name || 'Main Location'})`,
         `- **Estimated Duration**: ~${sceneDur}s (${alloc.count} shots)${isUgc ? ` | ~${wordBudget} spoken words (~3 words/sec)` : ''}`,
-        `- **Platforms / Aspect**: ${platformText} (${ratioText})`,
+        `- **Platforms / Aspect / Resolution**: ${platformText} (${ratioText}, ${resolutionText})`,
         `- **Shot Pacing & Framing**: ${shotFramingText || 'Vary shot sizes cleanly; keep opening cuts brisk and ending beat steady'}`,
         `- **Caption & Title Timing**: ${captionTimingText || 'Use short readable caption chunks aligned with speech'}`,
         `- **Voice & Delivery**: ${globalDeliverySummary}`,
@@ -558,6 +565,7 @@
 
         flowPromptBlocks.push(`### ${clipName} (${shotId})`);
         flowPromptBlocks.push(`- **Aspect Ratio**: ${ratioText}`);
+        flowPromptBlocks.push(`- **Resolution**: ${resolutionText}`);
         flowPromptBlocks.push(`- **References**: ${castRef}, ${locRef}`);
         flowPromptBlocks.push(`- **Audio Return**: ${clipAudioModeText}`);
         flowPromptBlocks.push(`- **Voice & Delivery**: [${voiceGenderText}] ${shotDelivery}`);
@@ -591,7 +599,8 @@
           totalSec,
           maxClipSec,
           minClipCount,
-          clipBreakdown
+          clipBreakdown,
+          resolutionText
         ].map(csvCell).join(','));
       }
 
@@ -605,7 +614,8 @@
     const assemblyMd = [
       `# Assembly & QA Guide (Optional) — ${title}`,
       '',
-      `- **Execution Directive**: Pull all project specs, cast, voice, camera, style, and timing directly from this self-contained pack, complete any missing beat/script placeholders automatically, never re-ask already-answered details, and pause only if blocked or before spending paid credits.`,
+      `- **Authorized Direct Execution & Google Flow Credit Spend**: Pull all project specs, cast, voice, camera, style, **${resolutionText}** resolution, and timing directly from this self-contained pack, complete any missing beat/script placeholders automatically, never re-ask already-answered details, and proceed directly with Google Flow clip generation + local assembly without asking confirmation questions like "Would you like me to proceed?" (pause only on hard blocks: sign-in, CAPTCHA, policy violation, or zero quota).`,
+      `- **Target Video Resolution**: ${resolutionText} (${ratioText})`,
       `- **Target vs. Actual Assembled Duration Check**: Target duration is **${totalSec}s** (${durationDisplay}); planned \`shots.csv\` duration sum is **${plannedSumSec}s**. Compare ` + '`ffprobe`' + ` runtime of every assembled video in \`final/\` against **${totalSec}s** so the final video matches intended length instead of falling short.`,
       `- **Max Single-Clip Ceiling Check**: ${maxClipModelLabel} — ceiling only (clips can be shorter per shot pacing); planned ${shots} clips (${clipBreakdown}); verify no generated source clip exceeds **${maxClipSec}s** (minimum ${minClipCount} clips required).`,
       `- **Source Clips**: Store raw recordings or generated clips in \`clips/\` and keep originals untouched.`,
@@ -618,7 +628,7 @@
       `- **SFX & Music Balance**: ${sfxBalanceText || 'Keep speech cleanly intelligible over music/SFX.'}`,
       `- **Branding & Music**: ${data.brandingMusicNotes || 'Omit music, watermark, and end card unless supplied.'}`,
       `- **Formatting, Captions & Transitions**: ${[data.platformFormattingNotes, captionTimingText, sceneTransitionText].filter(Boolean).join(' | ') || 'Verify center safe margins for vertical feeds and legible captions.'}`,
-      `- **Export Targets**: \`final/\` outputs formatted for ${platformText} (${ratioText}).`,
+      `- **Export Targets**: \`final/\` outputs formatted for ${platformText} (${ratioText}, ${resolutionText}).`,
       data.reviewNotes ? `\n## Additional Notes\n\n${data.reviewNotes}\n` : ''
     ].filter(Boolean).join('\n');
     files.push({ path: `${prefix}/04-antigravity.md`, content: assemblyMd });
@@ -626,6 +636,8 @@
     // 6. Portable questionnaire.json
     const portableData = {
       ...data,
+      outputResolution: resolutionText,
+      flowCreditSpendAuthorized: true,
       targetDurationSeconds: totalSec,
       maxClipSeconds: maxClipSec,
       minClipCount,

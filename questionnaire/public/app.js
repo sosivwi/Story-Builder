@@ -141,6 +141,7 @@
       primaryAspectRatio: 'Both 16:9 and 9:16 (Dual-ratio)',
       secondaryAspectRatio: '9:16 (Shorts, Reels, Stories)',
       customAspectRatio: '',
+      outputResolution: '1080p',
       platformFormattingNotes: 'Keep subjects inside 9:16 vertical UI safe margins\nUse clean legible captions for muted Instagram and Facebook autoplay',
       lengthPreset: '2-min',
       mainLength: '2 mins',
@@ -370,6 +371,8 @@
       || String(targetState.ugcAudience || '').trim()
       || String(targetState.ugcProblemMoment || '').trim()
       || String(targetState.ugcVisualNotes || '').trim()
+      || targetState.outputResolution === '360p'
+      || targetState.outputResolution === '720p'
       || targetState.cartoonStylePreset === 'ink-cartoon-shorts'
       || targetState.cartoonStylePreset === 'stylized-narrative-cartoon'
       || targetState.maxClipPreset === 'veo-8'
@@ -455,6 +458,7 @@
     merged.ugcProblemMoment = String((raw && raw.ugcProblemMoment) || '');
     merged.ugcVisualSource = String((raw && raw.ugcVisualSource) || 'Product in hand');
     merged.ugcVisualNotes = String((raw && raw.ugcVisualNotes) || '');
+    merged.outputResolution = (raw && ['360p', '720p', '1080p'].includes(raw.outputResolution)) ? raw.outputResolution : '1080p';
     if (merged.lengthPreset && LEGACY_LENGTH_KEY_MAP[merged.lengthPreset]) {
       merged.lengthPreset = LEGACY_LENGTH_KEY_MAP[merged.lengthPreset];
     }
@@ -687,7 +691,7 @@
       if (el) el.value = state[key] ?? '';
     }
 
-    const radioGroups = ['projectType', 'ugcVisualSource', 'platformBundle', 'lengthPreset', 'maxClipPreset', 'outlineMode', 'topicPillar', 'hookStyle', 'cartoonStylePreset', 'brandingPreset', 'voiceGender', 'clipAudioMode'];
+    const radioGroups = ['projectType', 'ugcVisualSource', 'platformBundle', 'outputResolution', 'lengthPreset', 'maxClipPreset', 'outlineMode', 'topicPillar', 'hookStyle', 'cartoonStylePreset', 'brandingPreset', 'voiceGender', 'clipAudioMode'];
     for (const groupName of radioGroups) {
       form.querySelectorAll(`input[name="${groupName}"]`).forEach((r) => {
         r.checked = r.value === state[groupName];
@@ -801,7 +805,7 @@
       if (el) state[key] = el.value;
     }
 
-    const radioGroups = ['projectType', 'ugcVisualSource', 'platformBundle', 'lengthPreset', 'maxClipPreset', 'outlineMode', 'topicPillar', 'hookStyle', 'cartoonStylePreset', 'brandingPreset', 'voiceGender', 'clipAudioMode'];
+    const radioGroups = ['projectType', 'ugcVisualSource', 'platformBundle', 'outputResolution', 'lengthPreset', 'maxClipPreset', 'outlineMode', 'topicPillar', 'hookStyle', 'cartoonStylePreset', 'brandingPreset', 'voiceGender', 'clipAudioMode'];
     for (const groupName of radioGroups) {
       const checked = form.querySelector(`input[name="${groupName}"]:checked`);
       if (checked) state[groupName] = checked.value;
@@ -927,11 +931,15 @@
     }
 
     const generated = gen.generatePackOutline(state, state.variationIndex);
-    state.title = generated.title;
-    if (!slugEditedManually) {
-      state.packSlug = generated.packSlug;
+    if (incrementVariation || !String(state.title || '').trim()) {
+      state.title = generated.title;
     }
-    state.coreConcept = generated.coreConcept;
+    if (!slugEditedManually) {
+      state.packSlug = generated.packSlug || slugify(state.title);
+    }
+    if (incrementVariation || !String(state.coreConcept || '').trim()) {
+      state.coreConcept = generated.coreConcept;
+    }
     state.openingHook = generated.openingHook;
     state.outlineNotes = generated.outlineNotes;
     state.closingCta = generated.closingCta;
@@ -1365,7 +1373,7 @@
         heading: 'Project & Platforms',
         rows: [
           ['Project type & series', [projectTypeDisplay, state.seriesName].filter(Boolean).join(' | ') || '(Standalone)'],
-          ['Platforms & screen shape', `${platformsDisplay || '(None)'} (${ratioDisplay || 'Not specified'})`],
+          ['Platforms & screen shape', `${platformsDisplay || '(None)'} (${ratioDisplay || 'Not specified'} · ${state.outputResolution || '1080p'})`],
           [
             'Length, clips & max-clip cap',
             (() => {
@@ -1432,7 +1440,7 @@
         rows: [
           ['Pack folder slug & episode', [state.packSlug || '(Auto on export)', state.episodeLabel].filter(Boolean).join(' | ')],
           ['Series continuity notes', state.continuityNotes || '(None)'],
-          ['Placements & secondary ratio', [state.placements.join(', '), state.secondaryAspectRatio].filter(Boolean).join(' | ')],
+          ['Placements & secondary ratio', [state.outputResolution || '1080p', state.placements.join(', '), state.secondaryAspectRatio].filter(Boolean).join(' | ')],
           ['Framing & captions', [state.platformFormattingNotes, state.captionTimingNotes].filter(Boolean).join('\n') || '(None)'],
           ['Short cut, pacing & framing rules', [state.shortLength || 'N/A', state.pacingNotes, state.shotFramingRules].filter(Boolean).join('\n')],
           ['Topic style, hook & CTA', [pillarDisplay, hookDisplay, state.openingHook, state.closingCta].filter(Boolean).join(' | ') || '(Not specified)'],
@@ -2174,8 +2182,19 @@
   // Event bindings: Step 4 auto-generate & hook style
   document.getElementById('autoGenerateBtn').addEventListener('click', () => {
     state.outlineMode = 'auto';
-    applyAutoOutline(Boolean(state.title.trim()));
-    showBanner('success', 'Generated editable title, scene outline matching your shot count, style, cast, and locations. Customize any field below before exporting.');
+    applyAutoOutline(false);
+    showBanner('success', 'Generated structured scene-by-scene outline matching your target duration, scene count, and max clip ceiling. Customize any field below before exporting.');
+  });
+
+  document.querySelectorAll('input[name="outlineMode"]').forEach((radio) => {
+    radio.addEventListener('change', () => {
+      state.outlineMode = radio.value;
+      if (radio.value === 'auto' && !String(state.outlineNotes || '').trim() && (String(state.roughIdea || '').trim() || String(state.coreConcept || '').trim() || String(state.customTopicPillar || '').trim())) {
+        applyAutoOutline(false);
+      } else {
+        handleStateChanged(false, 4);
+      }
+    });
   });
 
   document.querySelectorAll('input[name="hookStyle"]').forEach((radio) => {

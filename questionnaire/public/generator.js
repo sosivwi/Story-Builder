@@ -534,7 +534,7 @@
   }
 
   function distributeShots(sceneCount, shotCount, totalSec, maxClipSeconds) {
-    const scenes = Math.max(2, Math.min(30, Number(sceneCount) || 4));
+    const scenes = Math.max(1, Math.min(30, Number(sceneCount) || 4));
     const maxClip = clampMaxClipSeconds(maxClipSeconds);
     const minClips = totalSec ? Math.max(1, Math.ceil(Number(totalSec) / maxClip)) : 1;
     const totalShots = Math.max(scenes, minClips, Math.min(300, Number(shotCount) || scenes * 3));
@@ -763,7 +763,7 @@
     const suppliedProblem = stripUgcBuzzwords(state.ugcProblemMoment || '');
     const suppliedVisualSource = String(state.ugcVisualSource || 'Product in hand').trim();
     const suppliedVisualNotes = stripUgcBuzzwords(state.ugcVisualNotes || '');
-    const roughIdeaClean = stripUgcBuzzwords(cleanUserIdea(state.roughIdea, false));
+    const roughIdeaClean = stripUgcBuzzwords(cleanUserIdea(state.roughIdea, false) || cleanUserIdea(state.coreConcept, false));
 
     const productLabel = suppliedProduct || roughIdeaClean || '[Add your real product and what it does in Step 1]';
     const audienceLabel = suppliedAudience || 'everyday people dealing with this routine';
@@ -858,9 +858,13 @@
 
     const sceneLines = allocations.map((alloc, idx) => {
       const shotLabel = alloc.start === alloc.end ? `Shot ${alloc.start}` : `Shots ${alloc.start}-${alloc.end}`;
-      const sceneSec = alloc.count * secPerShot;
-      const sceneWords = sceneSec * 3;
-      const meta = `${shotLabel}, ~${sceneSec}s | ~${sceneWords} spoken words`;
+      const sceneDurs = clipPlan.durations.slice(alloc.start - 1, alloc.end);
+      const sceneSec = Math.round(sceneDurs.reduce((a, b) => a + b, 0) * 100) / 100;
+      const minClip = Math.min(...sceneDurs);
+      const maxClip = Math.max(...sceneDurs);
+      const clipLabel = minClip === maxClip ? `${minClip}s/clip` : `${minClip}-${maxClip}s/clip`;
+      const sceneWords = Math.round(sceneSec * 3);
+      const meta = `${shotLabel}, ~${sceneSec}s @ ${clipLabel} <= ${maxClipSec}s max | ~${sceneWords} spoken words`;
 
       if (idx === 0) {
         return `Scene ${alloc.sceneIndex} (${meta}): Casual phone hook naming ${toMidSentencePhrase(audienceLabel)} at the moment of ${toMidSentencePhrase(problemLabel)}.`;
@@ -976,10 +980,10 @@
     const isProduct = activeGuardrails.includes('Product / UGC Ad');
     const isEdu = activeGuardrails.includes('Education / Explainer');
     const nicheLabel = resolveEffectiveNiche(state);
-    const rawIdea = cleanUserIdea(state.roughIdea, isHealth);
+    const rawIdea = cleanUserIdea(state.roughIdea, isHealth) || cleanUserIdea(state.coreConcept, isHealth);
 
     const matchedIdea = TOPIC_IDEAS.find((item) => item.id === state.selectedTopicId)
-      || TOPIC_IDEAS.find((item) => item.pillar === state.topicPillar)
+      || (!rawIdea ? TOPIC_IDEAS.find((item) => item.pillar === state.topicPillar) : null)
       || null;
 
     const isPresetMatch = Boolean(matchedIdea && (!rawIdea || rawIdea === cleanUserIdea(matchedIdea.roughIdea, isHealth)));
@@ -1030,15 +1034,22 @@
 
     const sceneLines = allocations.map((alloc, idx) => {
       const shotLabel = alloc.start === alloc.end ? `Shot ${alloc.start}` : `Shots ${alloc.start}-${alloc.end}`;
+      const sceneDurs = clipPlan.durations.slice(alloc.start - 1, alloc.end);
+      const sceneSec = Math.round(sceneDurs.reduce((a, b) => a + b, 0) * 100) / 100;
+      const minClip = Math.min(...sceneDurs);
+      const maxClip = Math.max(...sceneDurs);
+      const clipLabel = minClip === maxClip ? `${minClip}s/clip` : `${minClip}-${maxClip}s/clip`;
       const locObj = locations.length ? locations[idx % locations.length] : null;
       const locName = locObj && typeof locObj.name === 'string' ? locObj.name.trim() : '';
-      const sceneMeta = locName ? `${shotLabel}, ${locName}` : shotLabel;
+      const metaParts = [shotLabel, `~${sceneSec}s @ ${clipLabel} <= ${maxClipSec}s max`];
+      if (locName) metaParts.push(locName);
+      const sceneMeta = metaParts.join(', ');
 
       if (idx === 0) {
-        return `Scene ${alloc.sceneIndex} (${sceneMeta}): Opening hook showing ${subjectPhrase}.`;
+        return `Scene ${alloc.sceneIndex} (${sceneMeta}): Opening hook showing ${subjectPhrase} (${nicheLabel}).`;
       }
       if (idx === scenes - 1) {
-        return `Scene ${alloc.sceneIndex} (${sceneMeta}): Payoff and closing takeaway.`;
+        return `Scene ${alloc.sceneIndex} (${sceneMeta}): Payoff and closing takeaway for ${subjectPhrase}.`;
       }
       const stepText = steps[(idx - 1) % steps.length];
       return `Scene ${alloc.sceneIndex} (${sceneMeta}): ${stepText}.`;
