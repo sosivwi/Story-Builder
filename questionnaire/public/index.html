@@ -516,34 +516,34 @@
           </div>
 
           <div class="field-group">
-            <label class="field-label">Max single-clip generation limit</label>
-            <div class="choice-grid three-col-cards" id="maxClipPresetGrid" role="radiogroup" aria-label="Max single-clip duration preset">
+            <label class="field-label">Max single-clip ceiling (never exceeds this length)</label>
+            <div class="choice-grid three-col-cards" id="maxClipPresetGrid" role="radiogroup" aria-label="Max single-clip duration ceiling">
               <label class="choice-card">
                 <input type="radio" name="maxClipPreset" value="omni-15" checked>
                 <span class="choice-title">Omni Flash 1.2 (15s max)</span>
-                <span class="choice-hint">Default safe limit: up to 15s per generated clip.</span>
+                <span class="choice-hint">Default 15s ceiling: clips can be shorter (e.g. 3-8s) based on pacing, never over 15s.</span>
               </label>
               <label class="choice-card">
                 <input type="radio" name="maxClipPreset" value="veo-8">
                 <span class="choice-title">Veo 3.1 (8s max)</span>
-                <span class="choice-hint">Shorter 8s single-clip cap for Veo 3.1 generation.</span>
+                <span class="choice-hint">8s ceiling per clip for Veo 3.1 (shorter cuts allowed, never over 8s).</span>
               </label>
               <label class="choice-card">
                 <input type="radio" name="maxClipPreset" value="custom">
                 <span class="choice-title">Custom max seconds</span>
-                <span class="choice-hint">Set your own per-clip limit below (2-60s).</span>
+                <span class="choice-hint">Set your own per-clip ceiling below (2-60s).</span>
               </label>
             </div>
           </div>
 
           <div class="field-group">
-            <label class="field-label" for="maxClipSeconds">Custom max clip duration (seconds)</label>
+            <label class="field-label" for="maxClipSeconds">Custom max clip ceiling (seconds)</label>
             <input type="number" id="maxClipSeconds" name="maxClipSeconds" min="2" max="60" value="15" placeholder="15">
           </div>
 
           <div class="clip-math-summary" id="clipMathSummary" aria-live="polite">
             <strong id="clipMathHeadline">Clip plan: 20 clips across 4 scenes (6s/clip · 120s total)</strong>
-            <span id="clipMathDetails">Max clip limit: 15s (Omni Flash 1.2) · Minimum clips needed: 8</span>
+            <span id="clipMathDetails">Max clip ceiling: Omni Flash 1.2 (15s max) — clips may be shorter based on pacing (minimum 8 clips needed). Sum = 120s (none exceed 15s).</span>
           </div>
 
           <details class="advanced-details">

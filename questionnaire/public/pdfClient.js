@@ -292,13 +292,13 @@
           return [
             { q: 'Main Video Target Length', a: formatTextValue(data.mainLength) },
             { q: 'Target Duration (Exact Seconds)', a: `${totalSec}s` },
-            { q: 'Max Single-Clip Generation Limit', a: `${maxClipLabel} (minimum ${minClipsNeeded} clips required)` },
+            { q: 'Max Single-Clip Generation Limit', a: `${maxClipLabel} (ceiling only — shorter clips allowed per shot pacing; minimum ${minClipsNeeded} clips required)` },
             { q: 'Short-Form Cut Target Length', a: formatTextValue(data.shortLength, '(N/A)') },
             { q: 'Estimated Scene Count', a: formatTextValue(data.sceneCount) },
-            { q: 'Calculated Clip / Shot Count', a: plan ? `${effectiveShots} clips (${plan.rangeLabel} · ${totalSec}s total)` : String(effectiveShots) },
+            { q: 'Calculated Clip / Shot Count', a: plan ? `${effectiveShots} clips (${plan.rangeLabel}, <= ${maxClipSec}s ceiling · ${totalSec}s total)` : String(effectiveShots) },
             { q: 'Hook Timing & Pacing Notes', a: formatTextValue(data.pacingNotes) },
             { q: 'Shot Pacing & Framing Rules', a: formatTextValue(data.shotFramingRules) },
-            { q: 'Target vs. Assembled Duration Rule', a: `Keep every generated clip <= ${maxClipSec}s and ensure per-shot trims and assembled runtime match the ${totalSec}s target length instead of cutting short.` }
+            { q: 'Target vs. Assembled Duration Rule', a: `Treat ${maxClipSec}s strictly as an upper ceiling per clip (shorter clips encouraged for pacing), keep every generated clip <= ${maxClipSec}s, and ensure total assembled runtime matches ${totalSec}s instead of falling short.` }
           ];
         })()
       },

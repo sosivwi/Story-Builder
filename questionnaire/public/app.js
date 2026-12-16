@@ -615,6 +615,15 @@
     return `Custom (${maxSec}s max)`;
   }
 
+  function resolveIdealPerClipSeconds(pacingNotes, maxClipSec) {
+    const raw = String(pacingNotes || '').toLowerCase();
+    let ideal = 6;
+    if (/snappy|3-5\s*sec/.test(raw)) ideal = 4;
+    else if (/calm|7-10\s*sec/.test(raw)) ideal = 8;
+    else if (/slow-burn/.test(raw)) ideal = 9;
+    return Math.max(2, Math.min(maxClipSec, ideal));
+  }
+
   function enforceDurationAndClipPlan(recalculateSuggestedShots) {
     if (!gen || typeof gen.computeClipPlan !== 'function') return null;
     state.maxClipSeconds = gen.clampMaxClipSeconds(state.maxClipSeconds);
@@ -624,7 +633,7 @@
     const scenesNum = Math.max(1, Math.min(30, Number(state.sceneCount) || 4));
     let nextShots = Number(state.shotCount) || minNeeded;
     if (recalculateSuggestedShots && !shotCountManual) {
-      const idealPerClip = Math.min(state.maxClipSeconds, 6);
+      const idealPerClip = resolveIdealPerClipSeconds(state.pacingNotes, state.maxClipSeconds);
       nextShots = Math.max(scenesNum, minNeeded, Math.round(totalSec / idealPerClip));
     } else if (nextShots < minNeeded || nextShots < scenesNum) {
       nextShots = Math.max(scenesNum, minNeeded);
@@ -641,7 +650,7 @@
     const plan = gen.computeClipPlan(state.mainLength, state.sceneCount, state.shotCount, state.maxClipSeconds);
     const modelLabel = getMaxClipModelLabel(plan.maxClipSeconds, state.maxClipPreset);
     clipMathHeadline.textContent = `Clip plan: ${plan.clipCount} clips across ${plan.scenes} scenes (${plan.rangeLabel} · ${plan.totalSeconds}s total)`;
-    clipMathDetails.textContent = `Max clip limit: ${modelLabel} · Minimum clips needed: ${plan.minClipsNeeded} · Sum of clips = ${plan.totalSeconds}s (no clip exceeds ${plan.maxClipSeconds}s)`;
+    clipMathDetails.textContent = `Max clip ceiling: ${modelLabel} — clips may be shorter based on pacing (minimum ${plan.minClipsNeeded} clips needed). Sum = ${plan.totalSeconds}s (no clip exceeds ${plan.maxClipSeconds}s).`;
   }
 
   function syncFormFromState() {
@@ -1336,7 +1345,7 @@
                 ? gen.computeClipPlan(state.mainLength, state.sceneCount, state.shotCount, state.maxClipSeconds)
                 : null;
               if (!plan) return `${state.mainLength || '(unset)'} (${state.sceneCount || '?'} scenes, ${state.shotCount || '?'} shots)`;
-              return `${state.mainLength || `${plan.totalSeconds}s`} (${plan.totalSeconds}s target · ${plan.clipCount} clips across ${plan.scenes} scenes at ${plan.rangeLabel} · max ${plan.maxClipSeconds}s/clip [${getMaxClipModelLabel(plan.maxClipSeconds, state.maxClipPreset)}], min ${plan.minClipsNeeded} clips)`;
+              return `${state.mainLength || `${plan.totalSeconds}s`} (${plan.totalSeconds}s target · ${plan.clipCount} flexible clips across ${plan.scenes} scenes at ${plan.rangeLabel} · <= ${plan.maxClipSeconds}s ceiling [${getMaxClipModelLabel(plan.maxClipSeconds, state.maxClipPreset)}], min ${plan.minClipsNeeded} clips)`;
             })()
           ]
         ]
@@ -2121,6 +2130,8 @@
     const cb = e.target.closest('input[type="checkbox"]');
     if (!cb) return;
     toggleTextLine('pacingNotes', cb.value, cb.checked);
+    enforceDurationAndClipPlan(true);
+    updateClipMathSummary();
     handleStateChanged(false, 3);
   });
 

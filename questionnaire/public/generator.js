@@ -932,7 +932,7 @@
       targetDurationSeconds: totalSec,
       maxClipSeconds: maxClipSec,
       shotCount: String(clipPlan.clipCount),
-      pacingNotes: `UGC voice-note pacing: ${totalSec}s target (${clipPlan.clipCount} clips at ${clipPlan.rangeLabel}, max ${maxClipSec}s/clip; ~3 spoken words/sec; ~${totalWordBudget} total words).`,
+      pacingNotes: `UGC voice-note pacing: ${totalSec}s target (${clipPlan.clipCount} flexible clips averaging ${clipPlan.rangeLabel}, <= ${maxClipSec}s ceiling per clip; ~3 spoken words/sec; ~${totalWordBudget} total words).`,
       shotFramingRules: 'Use punchy opening cuts (1.5-2.5s), vary handheld shot sizes/angles across beats, allow a calmer ending beat, and trim clips before morphing drift.',
       visualMedium: 'Natural handheld phone camera footage (everyday realism)',
       visualColorLighting: 'Soft natural window light, true-to-life skin and object color, and clean frames free of artificial filters, text, or watermarks.',
@@ -1060,7 +1060,7 @@
 
     const platformFormattingNotes = `Formatting for ${platformsSummary}: keep subjects centered for 9:16 safe margins and captions readable.`;
     const exactSeconds = clipPlan.totalSeconds;
-    const pacingNotes = `Target ${state.mainLength || '2 mins'} (${exactSeconds}s exact runtime target across ${scenes} scenes and ${clipPlan.clipCount} clips at ${clipPlan.rangeLabel}, max ${maxClipSec}s/clip).`;
+    const pacingNotes = `Target ${state.mainLength || '2 mins'} (${exactSeconds}s exact runtime target across ${scenes} scenes and ${clipPlan.clipCount} flexible clips averaging ${clipPlan.rangeLabel}, <= ${maxClipSec}s ceiling per clip).`;
 
     const voicePace = (state.topicPillar === 'Comedy / Skits')
       ? 'Crisp, upbeat pacing (~2.8-3 spoken words/sec) with clean beat pauses'
