@@ -1487,10 +1487,6 @@ textarea:focus {
     gap: 8px;
   }
 
-  #downloadPdfTopBtn {
-    grid-column: 1 / -1;
-  }
-
   .topbar-actions button,
   .handoff-actions button,
   .wizard-footer button {

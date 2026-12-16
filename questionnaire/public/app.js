@@ -1259,7 +1259,7 @@
       });
       wizardFooter.hidden = false;
       prevStepBtn.disabled = currentStep === 1;
-      nextStepBtn.textContent = currentStep === STEPS.length ? 'Finish & Download PDF' : 'Next step';
+      nextStepBtn.textContent = currentStep === STEPS.length ? 'Finish & Download Pack (.zip)' : 'Next step';
       footerStepCounter.textContent = `Step ${currentStep} of ${STEPS.length}`;
     } else {
       stepPanels.forEach((panel) => {
@@ -2146,7 +2146,7 @@
       markStepConfirmed(currentStep);
       setCurrentStep(currentStep + 1);
     } else {
-      downloadPdf();
+      downloadPackZip();
     }
   });
 
@@ -2154,6 +2154,7 @@
   document.getElementById('saveReviewBtn').addEventListener('click', saveLocally);
   document.getElementById('downloadPdfTopBtn').addEventListener('click', downloadPdf);
   document.getElementById('downloadPdfReviewBtn').addEventListener('click', downloadPdf);
+  document.getElementById('downloadPackZipTopBtn').addEventListener('click', downloadPackZip);
   document.getElementById('downloadPackZipBtn').addEventListener('click', downloadPackZip);
   document.getElementById('exportJsonBtn').addEventListener('click', exportJsonFile);
 
