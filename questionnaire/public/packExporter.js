@@ -253,6 +253,12 @@
     const sceneTransitionText = String(data.sceneTransitionNotes || '').trim();
     const genLib = (typeof window !== 'undefined' && window.StoryBuilderGenerator)
       || (typeof require === 'function' ? (() => { try { return require('./generator.js'); } catch (_) { return null; } })() : null);
+    const cartoonPresetObj = genLib && genLib.CARTOON_STYLE_PRESETS && genLib.CARTOON_STYLE_PRESETS[data.cartoonStylePreset]
+      ? genLib.CARTOON_STYLE_PRESETS[data.cartoonStylePreset]
+      : null;
+    const cartoonPresetText = cartoonPresetObj && cartoonPresetObj.id !== 'none'
+      ? `${cartoonPresetObj.label} — ${cartoonPresetObj.summary}`
+      : 'None / Standard';
     const camCatalog = genLib && Array.isArray(genLib.CAMERA_MOVEMENTS) ? genLib.CAMERA_MOVEMENTS : [];
     const oneMoveRuleEnabled = data.oneMovePerShotRule !== false;
     const cameraRuleText = oneMoveRuleEnabled
@@ -297,6 +303,7 @@
       '',
       '## Visual Style & Continuity Rules',
       '',
+      `- **Cartoon Visual Style Preset**: ${cartoonPresetText}`,
       `- **Art / Animation Medium**: ${visualMediumText || '(Not specified)'}`,
       `- **Line, Color, Lighting & Shadow**: ${visualColorText || '(Not specified)'}`,
       `- **Visual Integrity Guardrails**: ${visualGuardrailText}`,
@@ -368,6 +375,7 @@
       `- **Vocal Style / Accent Notes**: ${voiceAccentText || '(Not specified)'}`,
       '',
       '## Character & Visual Style Lock',
+      `- **Cartoon Visual Style Preset**: ${cartoonPresetText}`,
       `- **Art / Animation Medium**: ${visualMediumText || '(Not specified)'}`,
       `- **Line, Color, Lighting & Shadow**: ${visualColorText || '(Not specified)'}`,
       `- **Visual Integrity Guardrails**: ${visualGuardrailText}`,
@@ -390,6 +398,7 @@
       `# Locations & Settings — ${title}`,
       '',
       '## Recurring Continuity & Lighting Rules',
+      `- **Cartoon Visual Style Preset**: ${cartoonPresetText}`,
       `- **Recurring Prop, Location & Vehicle Continuity**: ${recurringContinuityText || '(Not specified)'}`,
       `- **Lighting & Color Consistency**: ${visualColorText || '(Not specified)'}`,
       ''
@@ -407,13 +416,14 @@
 
     // 4. Scenes + shots.csv + 03-flow-agent.md
     const csvRows = [
-      ['shot_id', 'scene', 'clip_name', 'platforms', 'aspect_ratio', 'est_duration_sec', 'cast_refs', 'location_ref', 'spoken_line', 'voice_delivery', 'visual_summary', 'safe_margin_notes', 'status', 'visual_style_lock', 'clip_audio_mode', 'caption_timing', 'transition_notes', 'sfx_music_balance', 'voice_gender', 'camera_movement', 'camera_rule'].join(',')
+      ['shot_id', 'scene', 'clip_name', 'platforms', 'aspect_ratio', 'est_duration_sec', 'cast_refs', 'location_ref', 'spoken_line', 'voice_delivery', 'visual_summary', 'safe_margin_notes', 'status', 'visual_style_lock', 'clip_audio_mode', 'caption_timing', 'transition_notes', 'sfx_music_balance', 'voice_gender', 'camera_movement', 'camera_rule', 'cartoon_style_preset'].join(',')
     ];
     const flowPromptBlocks = [
       `# Video Generation Prompt Sheet (Optional) — ${title}`,
       '',
       `- **Target Platforms**: ${platformText}`,
       `- **Aspect Ratio**: ${ratioText}`,
+      `- **Cartoon Visual Style Preset**: ${cartoonPresetText}`,
       `- **Voice Type (Male / Female)**: ${voiceGenderText}`,
       `- **Camera Movement Rule**: ${cameraRuleText}`,
       `- **Visual Style Lock**: ${styleLockSummary}`,
@@ -516,7 +526,8 @@
           sfxBalanceText || '(Speech forward)',
           voiceGenderText,
           shotCameraSpec,
-          oneMoveRuleEnabled ? 'One move per shot (separate from scene/subject)' : 'Custom combined'
+          oneMoveRuleEnabled ? 'One move per shot (separate from scene/subject)' : 'Custom combined',
+          cartoonPresetObj && cartoonPresetObj.id !== 'none' ? cartoonPresetObj.label : 'Standard'
         ].map(csvCell).join(','));
       }
 
@@ -535,13 +546,14 @@
       `- **Voice & Delivery QA**: Verify voice type (${voiceGenderText}), tone, speed, emotional arc, and clean word-timing trims (${globalDeliverySummary}${deliveryLines.length ? ` | Cues: ${deliveryLines.join(' ')}` : ''}).`,
       `- **Camera Movement Rule**: ${cameraRuleText}`,
       `- **Shot Pacing & Morph Check**: ${shotFramingText || 'Trim clip tails before any morphing or pose drift.'}`,
+      cartoonPresetObj && cartoonPresetObj.id !== 'none' ? `- **Cartoon Visual Style Preset**: ${cartoonPresetText}` : null,
       `- **Clip Audio Mode**: ${clipAudioModeText}`,
       `- **SFX & Music Balance**: ${sfxBalanceText || 'Keep speech cleanly intelligible over music/SFX.'}`,
       `- **Branding & Music**: ${data.brandingMusicNotes || 'Omit music, watermark, and end card unless supplied.'}`,
       `- **Formatting, Captions & Transitions**: ${[data.platformFormattingNotes, captionTimingText, sceneTransitionText].filter(Boolean).join(' | ') || 'Verify center safe margins for vertical feeds and legible captions.'}`,
       `- **Export Targets**: \`final/\` outputs formatted for ${platformText} (${ratioText}).`,
       data.reviewNotes ? `\n## Additional Notes\n\n${data.reviewNotes}\n` : ''
-    ].join('\n');
+    ].filter(Boolean).join('\n');
     files.push({ path: `${prefix}/04-antigravity.md`, content: assemblyMd });
 
     // 6. Portable questionnaire.json

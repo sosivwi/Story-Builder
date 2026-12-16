@@ -307,6 +307,14 @@
               : (data.wellnessGuardrails === true ? 'Health & Wellness' : 'None / Custom Only')
           },
           { q: 'Custom Channel Rules', a: formatTextValue(data.customRules) },
+          {
+            q: 'Cartoon Visual Style Preset',
+            a: data.cartoonStylePreset === 'ink-cartoon-shorts'
+              ? 'Ink Cartoon Shorts (bold linework, expressive character/framing cadence, clean color contrast, no-text/no-watermark/no-morphing guardrails)'
+              : (data.cartoonStylePreset === 'stylized-narrative-cartoon'
+                ? 'Stylized Narrative Cartoon (multi-location continuity, recurring character/prop/vehicle consistency, clear caption timing, smooth scene transitions)'
+                : 'None / Standard')
+          },
           { q: 'Selected Visual Style Presets', a: formatTextValue(data.visualPresets, '(None selected)') },
           { q: 'Art / Animation Medium', a: formatTextValue(data.visualMedium) },
           { q: 'Line, Color, Lighting & Shadow Rules', a: formatTextValue(data.visualColorLighting) },

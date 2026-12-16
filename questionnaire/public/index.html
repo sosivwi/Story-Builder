@@ -755,6 +755,27 @@
             <textarea id="customRules" name="customRules" rows="2" placeholder="Type, edit, or paste any rules for your channel or brand."></textarea>
           </div>
 
+          <div class="field-group">
+            <label class="field-label">Cartoon visual style presets (optional)</label>
+            <div class="choice-grid three-col-cards" id="cartoonStylePresetGrid" role="radiogroup" aria-label="Cartoon visual style presets">
+              <label class="choice-card">
+                <input type="radio" name="cartoonStylePreset" value="none" checked>
+                <span class="choice-title">None / Standard</span>
+                <span class="choice-hint">Keep standard visual settings or configure manually below.</span>
+              </label>
+              <label class="choice-card">
+                <input type="radio" name="cartoonStylePreset" value="ink-cartoon-shorts">
+                <span class="choice-title">Ink Cartoon Shorts</span>
+                <span class="choice-hint">Bold linework, expressive framing cadence, clean color contrast, and no-text/no-watermark/no-morphing guardrails.</span>
+              </label>
+              <label class="choice-card">
+                <input type="radio" name="cartoonStylePreset" value="stylized-narrative-cartoon">
+                <span class="choice-title">Stylized Narrative Cartoon</span>
+                <span class="choice-hint">Multi-location continuity, recurring character/prop/vehicle consistency, clear caption timing, and smooth scene transitions.</span>
+              </label>
+            </div>
+          </div>
+
           <details class="advanced-details">
             <summary>Advanced details (optional)</summary>
             <div class="advanced-body">

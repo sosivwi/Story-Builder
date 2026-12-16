@@ -151,6 +151,7 @@
       captionTimingNotes: '',
       shotFramingRules: '',
       channelGuardrails: ['Education / Explainer'],
+      cartoonStylePreset: 'none',
       voiceGender: 'Open / Either',
       voiceStyle: '',
       voicePace: '',
@@ -347,6 +348,8 @@
       || String(targetState.ugcAudience || '').trim()
       || String(targetState.ugcProblemMoment || '').trim()
       || String(targetState.ugcVisualNotes || '').trim()
+      || targetState.cartoonStylePreset === 'ink-cartoon-shorts'
+      || targetState.cartoonStylePreset === 'stylized-narrative-cartoon'
       || targetState.voiceGender === 'Male'
       || targetState.voiceGender === 'Female'
       || String(targetState.voiceStyle || '').trim()
@@ -417,14 +420,11 @@
     merged.visualPresets = Array.isArray(raw && raw.visualPresets) ? raw.visualPresets : base.visualPresets;
     merged.cast = Array.isArray(raw && raw.cast) && raw.cast.length ? raw.cast.map((c) => ({ ...createEmptyCast(), ...c })) : [createEmptyCast()];
     merged.locations = Array.isArray(raw && raw.locations) && raw.locations.length ? raw.locations.map((l) => ({ ...createEmptyLocation(), ...l })) : [createEmptyLocation()];
-    if (Array.isArray(raw && raw.channelGuardrails)) {
-      merged.channelGuardrails = raw.channelGuardrails.length ? raw.channelGuardrails : ['None / Custom Only'];
-    } else if (raw && raw.wellnessGuardrails === true) {
-      merged.channelGuardrails = ['Health & Wellness'];
-    } else {
-      merged.channelGuardrails = [...base.channelGuardrails];
-    }
+    merged.channelGuardrails = Array.isArray(raw && raw.channelGuardrails) ? (raw.channelGuardrails.length ? raw.channelGuardrails : ['None / Custom Only']) : (raw && raw.wellnessGuardrails === true ? ['Health & Wellness'] : [...base.channelGuardrails]);
     delete merged.wellnessGuardrails;
+    merged.cartoonStylePreset = (raw && raw.cartoonStylePreset && ['none', 'ink-cartoon-shorts', 'stylized-narrative-cartoon'].includes(raw.cartoonStylePreset))
+      ? raw.cartoonStylePreset
+      : 'none';
     merged.ugcMode = Boolean((raw && raw.ugcMode === true) || merged.projectType === 'AI UGC Ad Producer');
     merged.ugcProduct = String((raw && raw.ugcProduct) || '');
     merged.ugcAudience = String((raw && raw.ugcAudience) || '');
@@ -585,7 +585,7 @@
       if (el) el.value = state[key] ?? '';
     }
 
-    const radioGroups = ['projectType', 'ugcVisualSource', 'platformBundle', 'lengthPreset', 'outlineMode', 'topicPillar', 'hookStyle', 'brandingPreset', 'voiceGender', 'clipAudioMode'];
+    const radioGroups = ['projectType', 'ugcVisualSource', 'platformBundle', 'lengthPreset', 'outlineMode', 'topicPillar', 'hookStyle', 'cartoonStylePreset', 'brandingPreset', 'voiceGender', 'clipAudioMode'];
     for (const groupName of radioGroups) {
       form.querySelectorAll(`input[name="${groupName}"]`).forEach((r) => {
         r.checked = r.value === state[groupName];
@@ -698,7 +698,7 @@
       if (el) state[key] = el.value;
     }
 
-    const radioGroups = ['projectType', 'ugcVisualSource', 'platformBundle', 'lengthPreset', 'outlineMode', 'topicPillar', 'hookStyle', 'brandingPreset', 'voiceGender', 'clipAudioMode'];
+    const radioGroups = ['projectType', 'ugcVisualSource', 'platformBundle', 'lengthPreset', 'outlineMode', 'topicPillar', 'hookStyle', 'cartoonStylePreset', 'brandingPreset', 'voiceGender', 'clipAudioMode'];
     for (const groupName of radioGroups) {
       const checked = form.querySelector(`input[name="${groupName}"]:checked`);
       if (checked) state[groupName] = checked.value;
@@ -858,6 +858,9 @@
       if (generated[key] && (incrementVariation || !String(state[key] || '').trim())) {
         state[key] = generated[key];
       }
+    }
+    if (Array.isArray(generated.visualGuardrails) && generated.visualGuardrails.length) {
+      state.visualGuardrails = [...generated.visualGuardrails];
     }
     if (Array.isArray(generated.selectedCameraMovements) && (incrementVariation || !Array.isArray(state.selectedCameraMovements) || !state.selectedCameraMovements.length)) {
       state.selectedCameraMovements = [...generated.selectedCameraMovements];
@@ -1279,6 +1282,7 @@
         heading: 'Style, Cast & Locations',
         rows: [
           ['Channel guardrails', (Array.isArray(state.channelGuardrails) && state.channelGuardrails.length ? state.channelGuardrails.join(', ') : 'None / Custom Only')],
+          ['Cartoon visual style preset', (gen && gen.CARTOON_STYLE_PRESETS && gen.CARTOON_STYLE_PRESETS[state.cartoonStylePreset]) ? gen.CARTOON_STYLE_PRESETS[state.cartoonStylePreset].label : 'None / Standard'],
           ['Custom channel rules', state.customRules || '(None)'],
           ['Cast & subjects', state.cast.map((c, i) => `${i + 1}. ${c.name || 'Unnamed'} - ${c.appearance || 'No details'}`).join('\n')],
           ['Locations', state.locations.map((l, i) => `${i + 1}. ${l.name || 'Unnamed'} - ${l.environment || 'No details'}`).join('\n')]
@@ -2026,6 +2030,23 @@
     handleStateChanged(false, 6);
   });
 
+  const cartoonPresetGrid = document.getElementById('cartoonStylePresetGrid');
+  if (cartoonPresetGrid) {
+    cartoonPresetGrid.addEventListener('change', (e) => {
+      const radio = e.target.closest('input[name="cartoonStylePreset"]');
+      if (!radio) return;
+      state.cartoonStylePreset = radio.value;
+      const preset = gen && gen.CARTOON_STYLE_PRESETS && gen.CARTOON_STYLE_PRESETS[radio.value];
+      if (preset && preset.fields) {
+        Object.entries(preset.fields).forEach(([k, val]) => {
+          state[k] = Array.isArray(val) ? [...val] : val;
+        });
+        syncFormFromState();
+      }
+      handleStateChanged(false, 5);
+    });
+  }
+
   document.getElementById('visualPresetChips').addEventListener('change', () => {
     readScalarsFromForm();
     if (state.visualPresets.length) {
@@ -2309,6 +2330,7 @@
       || e.target.closest('#shotFramingRuleChips')
       || e.target.closest('#topicPillarGrid')
       || e.target.closest('#channelGuardrailGrid')
+      || e.target.closest('#cartoonStylePresetGrid')
       || e.target.closest('#visualPresetChips')
       || e.target.closest('#brandingPresetGrid')
       || e.target.closest('#compliancePresetChips')

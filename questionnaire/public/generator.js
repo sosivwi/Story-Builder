@@ -62,6 +62,49 @@
     {"id":"shot-s6","category":"Specials","name":"Pass-through objects","camera":"pass-through movement.","movement":"move forward toward a visible object, surface or barrier and continue into the space beyond.","speed":"smooth centered glide.","framing":"keep the opening or surface centered as the transition point.","endState":"arrive inside the revealed space beyond."}
   ];
 
+  const CARTOON_STYLE_PRESETS = {
+    none: {
+      id: 'none',
+      label: 'None / Standard',
+      summary: 'Use your own visual style or general defaults.',
+      fields: null
+    },
+    'ink-cartoon-shorts': {
+      id: 'ink-cartoon-shorts',
+      label: 'Ink Cartoon Shorts',
+      summary: 'Bold linework, expressive character/framing cadence, clean color contrast, and no-text/no-watermark/no-morphing guardrails.',
+      fields: {
+        visualMedium: '2D Ink Cartoon Animation (bold hand-inked linework & crisp cel shapes)',
+        visualColorLighting: 'Bold consistent ink outlines, high-clarity color contrast, clean flat-to-cel color blocking, and crisp directional shadows across cuts.',
+        visualGuardrails: [
+          'No unrequested on-screen text baked into generated frames',
+          'No watermarks, logos, or corner badges',
+          'Avoid limb/prop morphing and distortion across motion'
+        ],
+        shotFramingRules: 'Use punchy expressive character framing cadence (1.5-2.5s opening cuts), alternate wide, medium, and reaction close-ups, hold the final beat, and trim tails before morphing drift.',
+        characterRefLock: 'Lock bold ink line weight, character silhouette proportions, expression sheet, and palette across all shots.'
+      }
+    },
+    'stylized-narrative-cartoon': {
+      id: 'stylized-narrative-cartoon',
+      label: 'Stylized Narrative Cartoon',
+      summary: 'Multi-location continuity, recurring character/prop/vehicle consistency, clear caption timing, and smooth scene transitions.',
+      fields: {
+        visualMedium: '2D Stylized Narrative Cartoon (cohesive animated story style)',
+        visualColorLighting: 'Cohesive storybook palette across connected locations, consistent character shading, and balanced atmospheric lighting continuity.',
+        visualGuardrails: [
+          'No unrequested on-screen text baked into generated frames',
+          'No watermarks, logos, or corner badges',
+          'Avoid limb/prop morphing and distortion across motion'
+        ],
+        characterRefLock: 'Lock character model sheets, facial proportions, wardrobe, and multi-angle turnarounds across every location.',
+        recurringContinuityNotes: 'Maintain strict multi-location continuity and identical recurring character, prop, and vehicle consistency across all scenes.',
+        captionTimingNotes: 'Keep spoken lines paired with crisp 2-4 word caption chunks and clear scene/title callouts inside center safe margins.',
+        sceneTransitionNotes: 'Use smooth continuity-matched scene transitions (ambient audio bridges, visual match-cuts, and clean beats between locations).'
+      }
+    }
+  };
+
   function formatCameraPresetLine(preset) {
     if (!preset) return '';
     return `${preset.name} [${preset.category}] — Camera: ${preset.camera} Movement: ${preset.movement} Speed: ${preset.speed} Framing: ${preset.framing} End: ${preset.endState}`;
@@ -811,7 +854,10 @@
       sceneTransitionNotes: 'Cut cleanly on natural breath pauses between beats for an authentic single-creator flow.',
       oneMovePerShotRule: true,
       selectedCameraMovements: ['shot-23', 'shot-08', 'shot-01'],
-      cameraMovementNotes: formatCameraMovementsSummary(['shot-23', 'shot-08', 'shot-01'])
+      cameraMovementNotes: formatCameraMovementsSummary(['shot-23', 'shot-08', 'shot-01']),
+      ...(state && CARTOON_STYLE_PRESETS[state.cartoonStylePreset] && CARTOON_STYLE_PRESETS[state.cartoonStylePreset].fields
+        ? CARTOON_STYLE_PRESETS[state.cartoonStylePreset].fields
+        : {})
     };
   }
 
@@ -980,12 +1026,16 @@
       sceneTransitionNotes: 'Use clean audio-led straight cuts or brief visual bridges matching each scene shift.',
       oneMovePerShotRule: true,
       selectedCameraMovements: defaultCameraIds,
-      cameraMovementNotes: formatCameraMovementsSummary(defaultCameraIds)
+      cameraMovementNotes: formatCameraMovementsSummary(defaultCameraIds),
+      ...(state && CARTOON_STYLE_PRESETS[state.cartoonStylePreset] && CARTOON_STYLE_PRESETS[state.cartoonStylePreset].fields
+        ? CARTOON_STYLE_PRESETS[state.cartoonStylePreset].fields
+        : {})
     };
   }
 
   const exportedApi = {
     CHANNEL_GUARDRAIL_PRESETS,
+    CARTOON_STYLE_PRESETS,
     ONE_MOVE_PER_SHOT_RULE,
     CAMERA_MOVEMENT_CATEGORIES,
     CAMERA_MOVEMENTS,
