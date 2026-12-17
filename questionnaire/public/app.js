@@ -24,13 +24,14 @@
 
   const PLATFORM_BUNDLES = {
     'all-dual': {
-      platforms: ['YouTube', 'Instagram', 'Facebook'],
+      platforms: ['YouTube', 'Instagram', 'Facebook', 'TikTok'],
       placements: [
         'YouTube Long-form (16:9)',
         'YouTube Shorts (9:16)',
         'Instagram Reels (9:16)',
         'Facebook Feed / Watch (16:9)',
-        'Facebook Reels / Stories (9:16)'
+        'Facebook Reels / Stories (9:16)',
+        'TikTok (9:16)'
       ],
       primaryAspectRatio: 'Both 16:9 and 9:16 (Dual-ratio)',
       secondaryAspectRatio: '9:16 (Shorts, Reels, Stories)'
@@ -42,12 +43,13 @@
       secondaryAspectRatio: 'None (Single ratio only)'
     },
     vertical: {
-      platforms: ['YouTube', 'Instagram', 'Facebook'],
+      platforms: ['YouTube', 'Instagram', 'Facebook', 'TikTok'],
       placements: [
         'YouTube Shorts (9:16)',
         'Instagram Reels (9:16)',
         'Instagram Stories (9:16)',
-        'Facebook Reels / Stories (9:16)'
+        'Facebook Reels / Stories (9:16)',
+        'TikTok (9:16)'
       ],
       primaryAspectRatio: '9:16 (Vertical)',
       secondaryAspectRatio: 'None (Single ratio only)'
@@ -129,14 +131,15 @@
       episodeLabel: '',
       continuityNotes: '',
       platformBundle: 'all-dual',
-      platforms: ['YouTube', 'Instagram', 'Facebook'],
+      platforms: ['YouTube', 'Instagram', 'Facebook', 'TikTok'],
       customPlatform: '',
       placements: [
         'YouTube Long-form (16:9)',
         'YouTube Shorts (9:16)',
         'Instagram Reels (9:16)',
         'Facebook Feed / Watch (16:9)',
-        'Facebook Reels / Stories (9:16)'
+        'Facebook Reels / Stories (9:16)',
+        'TikTok (9:16)'
       ],
       primaryAspectRatio: 'Both 16:9 and 9:16 (Dual-ratio)',
       secondaryAspectRatio: '9:16 (Shorts, Reels, Stories)',
@@ -2612,6 +2615,24 @@
       state.platformBundle = 'custom';
       const customRadio = form.querySelector('input[name="platformBundle"][value="custom"]');
       if (customRadio) customRadio.checked = true;
+      if (e.target.name === 'platforms') {
+        if (e.target.value === 'TikTok') {
+          const tikTokPlacement = form.querySelector('input[name="placements"][value="TikTok (9:16)"]');
+          if (tikTokPlacement) tikTokPlacement.checked = e.target.checked;
+        }
+        const checkedPlatforms = Array.from(form.querySelectorAll('input[name="platforms"]:checked')).map((el) => el.value);
+        const primaryEl = document.getElementById('primaryAspectRatio');
+        const secondaryEl = document.getElementById('secondaryAspectRatio');
+        if (checkedPlatforms.includes('TikTok') && primaryEl) {
+          if (checkedPlatforms.length === 1) {
+            primaryEl.value = '9:16 (Vertical)';
+            if (secondaryEl) secondaryEl.value = 'None (Single ratio only)';
+          } else if (primaryEl.value === '16:9 (Widescreen)') {
+            primaryEl.value = 'Both 16:9 and 9:16 (Dual-ratio)';
+            if (secondaryEl) secondaryEl.value = '9:16 (Shorts, Reels, Stories)';
+          }
+        }
+      }
     }
     const panel = e.target.closest('.step-panel');
     const stepNum = panel ? Number(panel.dataset.step) : null;

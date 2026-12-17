@@ -312,8 +312,8 @@
             <div class="choice-grid" id="platformBundleGrid" role="radiogroup" aria-label="Platform bundle preset">
               <label class="choice-card">
                 <input type="radio" name="platformBundle" value="all-dual" checked>
-                <span class="choice-title">All 3 platforms (16:9 &amp; 9:16)</span>
-                <span class="choice-hint">YouTube, Instagram, and Facebook in widescreen and vertical.</span>
+                <span class="choice-title">All 4 platforms (16:9 &amp; 9:16)</span>
+                <span class="choice-hint">YouTube, Instagram, Facebook, and TikTok in widescreen and vertical.</span>
               </label>
               <label class="choice-card">
                 <input type="radio" name="platformBundle" value="widescreen">
@@ -322,8 +322,8 @@
               </label>
               <label class="choice-card">
                 <input type="radio" name="platformBundle" value="vertical">
-                <span class="choice-title">Vertical Reels &amp; Shorts (9:16)</span>
-                <span class="choice-hint">Tall phone format for Shorts, Reels, and Stories.</span>
+                <span class="choice-title">Vertical Shorts, Reels &amp; TikTok (9:16)</span>
+                <span class="choice-hint">Tall 9:16 phone format for TikTok, Shorts, Reels, and Stories.</span>
               </label>
               <label class="choice-card">
                 <input type="radio" name="platformBundle" value="custom">
@@ -348,12 +348,16 @@
                 <input type="checkbox" name="platforms" value="Facebook" checked>
                 <span>Facebook</span>
               </label>
+              <label class="check-pill">
+                <input type="checkbox" name="platforms" value="TikTok" checked>
+                <span>TikTok</span>
+              </label>
             </div>
           </div>
 
           <div class="field-group">
             <label class="field-label" for="customPlatform">Other platform or custom placement (optional)</label>
-            <input type="text" id="customPlatform" name="customPlatform" placeholder="e.g. LinkedIn, TikTok, Website hero, Newsletter">
+            <input type="text" id="customPlatform" name="customPlatform" placeholder="e.g. LinkedIn, X, Website hero, Newsletter">
           </div>
 
           <div class="field-group">
@@ -407,6 +411,10 @@
                   <label class="check-box">
                     <input type="checkbox" name="placements" value="Facebook Reels / Stories (9:16)" checked>
                     <span>Facebook Reels / Stories (9:16)</span>
+                  </label>
+                  <label class="check-box">
+                    <input type="checkbox" name="placements" value="TikTok (9:16)" checked>
+                    <span>TikTok (9:16)</span>
                   </label>
                 </div>
               </div>

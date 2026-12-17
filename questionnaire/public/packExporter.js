@@ -218,7 +218,7 @@
       ...(Array.isArray(data.platforms) ? data.platforms : []),
       ...(data.customPlatform && String(data.customPlatform).trim() ? [String(data.customPlatform).trim()] : [])
     ];
-    const platformText = platforms.length ? platforms.join(', ') : 'YouTube, Instagram, Facebook';
+    const platformText = platforms.length ? platforms.join(', ') : 'YouTube, Instagram, Facebook, TikTok';
     const ratioText = [data.primaryAspectRatio, data.customAspectRatio].filter((v) => String(v || '').trim()).join(' | ') || '16:9 / 9:16';
     const resolutionText = String(data.outputResolution || '').trim() || '1080p';
     const guardrails = Array.isArray(data.channelGuardrails) && data.channelGuardrails.length
@@ -417,7 +417,7 @@
       '',
       '- Use the scene scripts and `shots.csv` directly to film with a phone/camera, record voiceover, or edit in any video editor.',
       '- **Optional**: If you use Antigravity and Google Flow locally, extract this pack into your workspace folder and follow `03-flow-agent.md` and `04-antigravity.md`.',
-      '- Platform synthetic-media disclosure note: ' + (data.disclosureNotes || 'Disclose realistic AI visuals/voices where required by YouTube, Instagram, and Facebook.')
+      '- Platform synthetic-media disclosure note: ' + (data.disclosureNotes || 'Disclose realistic AI visuals/voices where required by YouTube, Instagram, Facebook, and TikTok.')
     ].filter((line) => line !== null);
 
     files.push({ path: `${prefix}/README.md`, content: readmeParts.join('\n') + '\n' });

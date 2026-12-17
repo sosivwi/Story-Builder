@@ -895,7 +895,7 @@
     if (state.customPlatform && String(state.customPlatform).trim()) {
       activePlatforms.push(String(state.customPlatform).trim());
     }
-    const platformsSummary = activePlatforms.length ? activePlatforms.join(', ') : 'YouTube, Instagram, and Facebook';
+    const platformsSummary = activePlatforms.length ? activePlatforms.join(', ') : 'YouTube, Instagram, Facebook, and TikTok';
     const ratioSummary = [state.primaryAspectRatio, state.customAspectRatio].filter((v) => String(v || '').trim()).join(' | ') || '9:16 / 16:9';
 
     const coreConcept = stripUgcBuzzwords(
@@ -1072,7 +1072,7 @@
     if (state.customPlatform && String(state.customPlatform).trim()) {
       activePlatforms.push(String(state.customPlatform).trim());
     }
-    const platformsSummary = activePlatforms.length ? activePlatforms.join(', ') : 'YouTube, Instagram, and Facebook';
+    const platformsSummary = activePlatforms.length ? activePlatforms.join(', ') : 'YouTube, Instagram, Facebook, and TikTok';
     const ratioSummary = [state.primaryAspectRatio, state.customAspectRatio].filter((v) => String(v || '').trim()).join(' | ') || '16:9 / 9:16';
 
     const flowNotes = [
