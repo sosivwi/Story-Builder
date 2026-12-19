@@ -183,6 +183,136 @@ code {
   font-weight: 600;
 }
 
+.nav-auth-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  min-height: 32px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: border-color 160ms var(--ease-out), background-color 160ms var(--ease-out), box-shadow 160ms var(--ease-out);
+}
+
+.nav-auth-btn:hover {
+  border-color: var(--accent-border-hover);
+  background: var(--surface-subtle);
+}
+
+.nav-auth-btn[hidden],
+.nav-account-pill[hidden],
+.guest-cloud-banner[hidden] {
+  display: none;
+}
+
+.nav-auth-label-short {
+  display: none;
+}
+
+.nav-account-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  min-height: 32px;
+  max-width: 170px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--success-border);
+  background: var(--success-bg);
+  color: var(--success);
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  flex-shrink: 1;
+  min-width: 0;
+}
+
+.nav-account-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--success);
+  flex-shrink: 0;
+}
+
+.nav-account-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.guest-cloud-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  margin-bottom: 14px;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-card);
+  flex-wrap: wrap;
+}
+
+.guest-cloud-banner-text {
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+  flex: 1 1 260px;
+}
+
+.guest-cloud-banner-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.guest-cloud-signin-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 34px;
+  min-height: 34px;
+  padding: 0 12px;
+  font-size: 0.8125rem;
+}
+
+.guest-cloud-dismiss-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 1.15rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.guest-cloud-dismiss-btn:hover {
+  background: var(--surface-subtle);
+  color: var(--text);
+}
+
 .topbar-controls {
   display: flex;
   align-items: center;
@@ -1549,6 +1679,49 @@ textarea:focus {
 }
 
 /* Responsive */
+@media (max-width: 1380px) and (min-width: 1240px) {
+  .topbar-inner {
+    padding: 10px 14px;
+    gap: 8px;
+  }
+
+  .brand-group {
+    gap: 6px;
+  }
+
+  .save-indicator {
+    max-width: 132px;
+    padding: 4px 8px;
+    font-size: 0.74rem;
+  }
+
+  .nav-auth-btn {
+    padding: 0 9px;
+    font-size: 0.74rem;
+    gap: 5px;
+  }
+
+  .nav-account-pill {
+    max-width: 140px;
+    padding: 0 8px;
+    font-size: 0.74rem;
+  }
+
+  .topbar-controls {
+    gap: 6px;
+  }
+
+  .topbar .segmented-option span {
+    padding: 0 7px;
+    font-size: 0.78rem;
+  }
+
+  .topbar .topbar-actions button {
+    padding: 0 9px;
+    font-size: 0.78rem;
+  }
+}
+
 @media (max-width: 1239px) {
   .topbar-inner {
     padding: 10px 16px;
@@ -1634,11 +1807,21 @@ textarea:focus {
 
   .brand-group {
     flex-wrap: wrap;
-    gap: 6px 10px;
+    gap: 6px 8px;
   }
 
   .save-indicator {
     max-width: 100%;
+  }
+
+  .guest-cloud-banner {
+    padding: 10px 12px;
+    gap: 10px;
+  }
+
+  .guest-cloud-banner-actions {
+    width: 100%;
+    justify-content: space-between;
   }
 
   .topbar-controls {
@@ -1732,6 +1915,16 @@ textarea:focus {
   .checklist-grid,
   .idea-action-row {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 440px) {
+  .nav-auth-label-long {
+    display: none;
+  }
+
+  .nav-auth-label-short {
+    display: inline;
   }
 }
 

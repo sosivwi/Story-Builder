@@ -1866,8 +1866,30 @@
     };
   }
 
+  const GUEST_BANNER_DISMISSED_SESSION_KEY = 'storyBuilder_guestBannerDismissed_v1';
+  let guestBannerDismissedInMemory = false;
   let cloudUser = null;
   let cloudSyncApi = (typeof window !== 'undefined' && window.StoryBuilderCloud) ? window.StoryBuilderCloud : null;
+
+  function isGuestBannerDismissed() {
+    if (guestBannerDismissedInMemory) return true;
+    try {
+      return typeof sessionStorage !== 'undefined' && sessionStorage.getItem(GUEST_BANNER_DISMISSED_SESSION_KEY) === '1';
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function dismissGuestBannerForSession() {
+    guestBannerDismissedInMemory = true;
+    try {
+      if (typeof sessionStorage !== 'undefined') {
+        sessionStorage.setItem(GUEST_BANNER_DISMISSED_SESSION_KEY, '1');
+      }
+    } catch (_) {
+      // Ignore restricted sessionStorage
+    }
+  }
 
   function setCloudSyncFeedback(mode, badgeText, statusMessage) {
     const badgeEl = document.getElementById('cloudSyncBadge');
@@ -1893,13 +1915,31 @@
     const signedOutView = document.getElementById('cloudSignedOutView');
     const signedInView = document.getElementById('cloudSignedInView');
     const userLabelEl = document.getElementById('cloudUserLabel');
+    const navSignInBtn = document.getElementById('navGoogleSignInBtn');
+    const navAccountPill = document.getElementById('navAccountPill');
+    const navAccountName = document.getElementById('navAccountName');
+    const guestCloudBanner = document.getElementById('guestCloudBanner');
+
     if (signedOutView) signedOutView.hidden = Boolean(cloudUser);
     if (signedInView) signedInView.hidden = !cloudUser;
-    if (userLabelEl && cloudUser) {
+    if (navSignInBtn) navSignInBtn.hidden = Boolean(cloudUser);
+    if (navAccountPill) navAccountPill.hidden = !cloudUser;
+    if (guestCloudBanner) guestCloudBanner.hidden = Boolean(cloudUser) || isGuestBannerDismissed();
+
+    if (cloudUser) {
       const hasDistinctName = cloudUser.displayName && cloudUser.email && cloudUser.displayName !== cloudUser.email;
-      userLabelEl.textContent = hasDistinctName
-        ? `${cloudUser.displayName} (${cloudUser.email})`
-        : (cloudUser.email || cloudUser.displayName || 'Signed in');
+      if (userLabelEl) {
+        userLabelEl.textContent = hasDistinctName
+          ? `${cloudUser.displayName} (${cloudUser.email})`
+          : (cloudUser.email || cloudUser.displayName || 'Signed in');
+      }
+      if (navAccountName) {
+        navAccountName.textContent = cloudUser.displayName || cloudUser.email || 'Cloud synced';
+      }
+      if (navAccountPill) {
+        const label = cloudUser.email || cloudUser.displayName || 'Signed in';
+        navAccountPill.title = `Cloud synced (${label}) — open Saved questionnaires`;
+      }
     }
   }
 
@@ -3232,26 +3272,45 @@
     getBackupDateStamp
   };
 
-  const googleSignInBtn = document.getElementById('googleSignInBtn');
-  if (googleSignInBtn) {
-    googleSignInBtn.addEventListener('click', async () => {
-      const api = cloudSyncApi || window.StoryBuilderCloud;
-      if (!api || typeof api.signInWithGoogle !== 'function') {
-        setCloudSyncFeedback('error', 'Unavailable', 'Google Sign-In SDK is still loading or blocked offline. Guest mode remains ready.');
-        return;
+  async function triggerGoogleSignIn() {
+    const api = cloudSyncApi || window.StoryBuilderCloud;
+    if (!api || typeof api.signInWithGoogle !== 'function') {
+      const unavailableMsg = 'Google Sign-In SDK is still loading or blocked offline. Guest mode remains ready.';
+      setCloudSyncFeedback('error', 'Unavailable', unavailableMsg);
+      showBanner('error', unavailableMsg);
+      return;
+    }
+    cloudSyncApi = api;
+    try {
+      setCloudSyncFeedback('syncing', 'Signing in...', 'Opening Google Sign-In...');
+      await api.signInWithGoogle();
+    } catch (err) {
+      const code = String((err && err.code) || '');
+      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+        setCloudSyncFeedback('', 'Local only', 'Sign-in cancelled. Continuing with browser Saved packs.');
+      } else {
+        const errMsg = `Google Sign-In failed (${err && err.message ? err.message : 'check popup/network settings'}).`;
+        setCloudSyncFeedback('error', 'Sign-in error', errMsg);
+        showBanner('error', errMsg);
       }
-      cloudSyncApi = api;
-      try {
-        setCloudSyncFeedback('syncing', 'Signing in...', 'Opening Google Sign-In...');
-        await api.signInWithGoogle();
-      } catch (err) {
-        const code = String((err && err.code) || '');
-        if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
-          setCloudSyncFeedback('', 'Local only', 'Sign-in cancelled. Continuing with browser Saved packs.');
-        } else {
-          setCloudSyncFeedback('error', 'Sign-in error', `Google Sign-In failed (${err && err.message ? err.message : 'check popup/network settings'}).`);
-        }
-      }
+    }
+  }
+
+  ['googleSignInBtn', 'navGoogleSignInBtn', 'bannerGoogleSignInBtn'].forEach((btnId) => {
+    const btn = document.getElementById(btnId);
+    if (btn) btn.addEventListener('click', triggerGoogleSignIn);
+  });
+
+  const navAccountPill = document.getElementById('navAccountPill');
+  if (navAccountPill) {
+    navAccountPill.addEventListener('click', () => openSavedModal());
+  }
+
+  const dismissGuestBannerBtn = document.getElementById('dismissGuestBannerBtn');
+  if (dismissGuestBannerBtn) {
+    dismissGuestBannerBtn.addEventListener('click', () => {
+      dismissGuestBannerForSession();
+      updateCloudAuthUi();
     });
   }
 
