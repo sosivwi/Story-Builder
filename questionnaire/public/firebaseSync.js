@@ -19,7 +19,7 @@ import {
 } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
 
 const firebaseConfig = {
-  apiKey: "AIzaSyCe36Uo-4KO07mVgwpbizxZEj54_vgtDS4",
+  apiKey: "AIzaSyCe36Uo-4KOO7mVgwpbizxZEj54_vgtDS4",
   authDomain: "my-story-builder-8930d.firebaseapp.com",
   projectId: "my-story-builder",
   storageBucket: "my-story-builder.firebasestorage.app",
