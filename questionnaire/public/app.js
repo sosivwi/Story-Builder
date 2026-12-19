@@ -1777,7 +1777,203 @@
     }
 
     const merged = [...importedItems, ...existingList];
-    return { merged, addedCount, renamedCount, skippedCount, invalidCount };
+    return { merged, importedItems, addedCount, renamedCount, skippedCount, invalidCount };
+  }
+
+  function mergeCloudAndLocalPacks(localRecords, cloudRecords) {
+    const validCloud = (Array.isArray(cloudRecords) ? cloudRecords : []).filter(isValidPackCandidate);
+    const validLocal = (Array.isArray(localRecords) ? localRecords : []).filter(isValidPackCandidate);
+
+    const merged = [];
+    const mergedIds = new Set();
+    const mergedTitles = new Set();
+    const mergedFingerprints = new Set();
+    const toUploadToCloud = [];
+    let pulledCount = 0;
+    let renamedLocalCount = 0;
+    let unchangedCount = 0;
+
+    validCloud.forEach((entry, idx) => {
+      const rawData = (entry.data && typeof entry.data === 'object' && !Array.isArray(entry.data)) ? entry.data : entry;
+      const baseTitle = String(entry.title || rawData.title || 'Untitled Project Pack').trim() || 'Untitled Project Pack';
+      const baseId = String(entry.id || rawData.id || `cloud-pack-${idx + 1}`).trim().replace(/[^a-zA-Z0-9_-]/g, '-').slice(0, 80) || `cloud-pack-${idx + 1}`;
+      let candidateId = baseId;
+      let suffix = 1;
+      while (mergedIds.has(candidateId)) {
+        suffix += 1;
+        candidateId = `${baseId}-${suffix}`;
+      }
+      const cleanRecord = buildSummaryRecordFromCandidate(entry, candidateId, baseTitle);
+      merged.push(cleanRecord);
+      mergedIds.add(candidateId);
+      mergedTitles.add(baseTitle.toLowerCase());
+      mergedFingerprints.add(getPackFingerprint(cleanRecord));
+      pulledCount += 1;
+    });
+
+    validLocal.forEach((entry, idx) => {
+      const fp = getPackFingerprint(entry);
+      if (mergedFingerprints.has(fp)) {
+        unchangedCount += 1;
+        return;
+      }
+
+      const rawData = (entry.data && typeof entry.data === 'object' && !Array.isArray(entry.data)) ? entry.data : entry;
+      const baseTitle = String(entry.title || rawData.title || 'Untitled Project Pack').trim() || 'Untitled Project Pack';
+      const rawId = String(entry.id || rawData.id || `${slugify(baseTitle) || 'video-pack'}-local-${idx + 1}`).trim();
+      const safeBaseId = rawId.replace(/[^a-zA-Z0-9_-]/g, '-').slice(0, 70) || `local-pack-${idx + 1}`;
+
+      let candidateId = safeBaseId;
+      const idCollided = mergedIds.has(candidateId);
+      if (idCollided) {
+        let idSuffix = 1;
+        candidateId = `${safeBaseId}-local`;
+        while (mergedIds.has(candidateId)) {
+          idSuffix += 1;
+          candidateId = `${safeBaseId}-local-${idSuffix}`;
+        }
+      }
+
+      let candidateTitle = baseTitle;
+      const titleCollided = mergedTitles.has(candidateTitle.toLowerCase());
+      if (idCollided || titleCollided) {
+        let titleSuffix = 1;
+        candidateTitle = `${baseTitle} (Local copy)`;
+        while (mergedTitles.has(candidateTitle.toLowerCase())) {
+          titleSuffix += 1;
+          candidateTitle = `${baseTitle} (Local copy ${titleSuffix})`;
+        }
+        renamedLocalCount += 1;
+      }
+
+      const cleanRecord = buildSummaryRecordFromCandidate(entry, candidateId, candidateTitle);
+      merged.push(cleanRecord);
+      mergedIds.add(candidateId);
+      mergedTitles.add(candidateTitle.toLowerCase());
+      mergedFingerprints.add(fp);
+      toUploadToCloud.push(cleanRecord);
+    });
+
+    merged.sort((a, b) => String((b && b.updatedAt) || '').localeCompare(String((a && a.updatedAt) || '')));
+
+    return {
+      merged,
+      toUploadToCloud,
+      pulledCount,
+      uploadedCount: toUploadToCloud.length,
+      renamedLocalCount,
+      unchangedCount
+    };
+  }
+
+  let cloudUser = null;
+  let cloudSyncApi = (typeof window !== 'undefined' && window.StoryBuilderCloud) ? window.StoryBuilderCloud : null;
+
+  function setCloudSyncFeedback(mode, badgeText, statusMessage) {
+    const badgeEl = document.getElementById('cloudSyncBadge');
+    const statusEl = document.getElementById('cloudSyncStatus');
+    if (badgeEl) {
+      badgeEl.textContent = badgeText || 'Cloud synced';
+      badgeEl.className = 'cloud-sync-badge' + (mode === 'syncing' ? ' syncing' : (mode === 'error' ? ' error' : ''));
+    }
+    if (statusEl) {
+      if (!statusMessage) {
+        statusEl.hidden = true;
+        statusEl.textContent = '';
+        statusEl.className = 'saved-cloud-status';
+      } else {
+        statusEl.hidden = false;
+        statusEl.textContent = statusMessage;
+        statusEl.className = `saved-cloud-status${mode === 'error' ? ' error' : ''}`;
+      }
+    }
+  }
+
+  function updateCloudAuthUi() {
+    const signedOutView = document.getElementById('cloudSignedOutView');
+    const signedInView = document.getElementById('cloudSignedInView');
+    const userLabelEl = document.getElementById('cloudUserLabel');
+    if (signedOutView) signedOutView.hidden = Boolean(cloudUser);
+    if (signedInView) signedInView.hidden = !cloudUser;
+    if (userLabelEl && cloudUser) {
+      const hasDistinctName = cloudUser.displayName && cloudUser.email && cloudUser.displayName !== cloudUser.email;
+      userLabelEl.textContent = hasDistinctName
+        ? `${cloudUser.displayName} (${cloudUser.email})`
+        : (cloudUser.email || cloudUser.displayName || 'Signed in');
+    }
+  }
+
+  async function syncPackToCloudInBackground(record) {
+    if (!cloudUser || !cloudSyncApi || !record) return;
+    setCloudSyncFeedback('syncing', 'Syncing...', 'Syncing to cloud...');
+    try {
+      await cloudSyncApi.upsertCloudPack(cloudUser.uid, record);
+      setCloudSyncFeedback('ok', 'Cloud synced', 'Synced to cloud.');
+    } catch (err) {
+      setCloudSyncFeedback('error', 'Sync paused', `Saved in browser; cloud sync unavailable (${err && err.message ? err.message : 'offline'}).`);
+    }
+  }
+
+  async function syncMultiplePacksToCloudInBackground(records) {
+    if (!cloudUser || !cloudSyncApi || !Array.isArray(records) || !records.length) return;
+    setCloudSyncFeedback('syncing', 'Syncing...', `Syncing ${records.length} pack${records.length === 1 ? '' : 's'} to cloud...`);
+    try {
+      await Promise.all(records.map((rec) => cloudSyncApi.upsertCloudPack(cloudUser.uid, rec)));
+      setCloudSyncFeedback('ok', 'Cloud synced', `Synced ${records.length} pack${records.length === 1 ? '' : 's'} to cloud.`);
+    } catch (err) {
+      setCloudSyncFeedback('error', 'Sync paused', `Saved in browser; cloud sync unavailable (${err && err.message ? err.message : 'offline'}).`);
+    }
+  }
+
+  async function deletePackFromCloudInBackground(packId) {
+    if (!cloudUser || !cloudSyncApi || !packId) return;
+    setCloudSyncFeedback('syncing', 'Syncing...', 'Updating cloud...');
+    try {
+      await cloudSyncApi.deleteCloudPack(cloudUser.uid, packId);
+      setCloudSyncFeedback('ok', 'Cloud synced', 'Synced deletion to cloud.');
+    } catch (err) {
+      setCloudSyncFeedback('error', 'Sync paused', `Removed locally; cloud delete unavailable (${err && err.message ? err.message : 'offline'}).`);
+    }
+  }
+
+  async function performInitialCloudMergeAndSync(user) {
+    if (!user || !cloudSyncApi) return;
+    setCloudSyncFeedback('syncing', 'Syncing...', 'Merging local and cloud saved packs...');
+    try {
+      const cloudPacks = await cloudSyncApi.fetchCloudPacks(user.uid);
+      const localPacks = readBrowserSavedPacks();
+      const result = mergeCloudAndLocalPacks(localPacks, cloudPacks);
+      writeBrowserSavedPacks(result.merged);
+      if (result.toUploadToCloud.length) {
+        await Promise.all(result.toUploadToCloud.map((rec) => cloudSyncApi.upsertCloudPack(user.uid, rec)));
+      }
+      await refreshSavedCount();
+      if (savedModal && !savedModal.hidden) {
+        await openSavedModal({ preserveStatus: true });
+      }
+      const notes = [];
+      if (result.pulledCount) notes.push(`${result.pulledCount} from cloud`);
+      if (result.uploadedCount) notes.push(`${result.uploadedCount} local uploaded`);
+      if (result.renamedLocalCount) notes.push(`${result.renamedLocalCount} kept as local copy`);
+      setCloudSyncFeedback('ok', 'Cloud synced', notes.length ? `Synced to cloud (${notes.join(', ')}).` : 'Synced to cloud.');
+    } catch (err) {
+      setCloudSyncFeedback('error', 'Sync paused', `Signed in, but cloud sync failed (${err && err.message ? err.message : 'offline'}). Browser Saved packs remain active.`);
+    }
+  }
+
+  function bindCloudSyncBridge(api) {
+    if (!api || (cloudSyncApi === api && api.__storyBuilderBound)) return;
+    cloudSyncApi = api;
+    api.__storyBuilderBound = true;
+    api.onAuthChange(async (user) => {
+      cloudUser = user || null;
+      updateCloudAuthUi();
+      if (cloudUser) {
+        await performInitialCloudMergeAndSync(cloudUser);
+      } else {
+        setCloudSyncFeedback('', '', '');
+      }
+    });
   }
 
   async function detectStorageMode() {
@@ -1915,9 +2111,12 @@
       throw new Error('Invalid JSON syntax in selected backup file.');
     }
     const existing = readBrowserSavedPacks();
-    const { merged, addedCount, renamedCount, skippedCount, invalidCount } = mergeImportedBackup(existing, parsed);
+    const { merged, importedItems, addedCount, renamedCount, skippedCount, invalidCount } = mergeImportedBackup(existing, parsed);
     writeBrowserSavedPacks(merged);
     await openSavedModal({ preserveStatus: true });
+    if (importedItems.length) {
+      syncMultiplePacksToCloudInBackground(importedItems);
+    }
 
     const details = [];
     if (renamedCount) details.push(`${renamedCount} renamed to avoid conflict`);
@@ -1953,6 +2152,10 @@
         state.updatedAt = result.data.updatedAt;
         state.isFinished = true;
         clearStoredDrafts();
+        if (cloudUser) {
+          const cloudCopy = upsertBrowserSavedPack(state);
+          syncPackToCloudInBackground(cloudCopy);
+        }
         updateSaveIndicator(`Saved locally (${result.id})`, true);
         showBanner('success', `Saved locally to ${result.files.json} and ${result.files.pdf}. You can reload it anytime from Saved packs.`);
         await refreshSavedCount();
@@ -1973,6 +2176,7 @@
       state.updatedAt = saved.updatedAt;
       state.isFinished = true;
       clearStoredDrafts();
+      syncPackToCloudInBackground(saved);
       updateSaveIndicator(`Saved in browser (${saved.id})`, true);
       showBanner('success', 'Saved privately in your browser (Saved packs). Reload anytime or download PDF, Pack (.zip), or JSON.');
       await refreshSavedCount();
@@ -2041,6 +2245,7 @@
       state.updatedAt = saved.updatedAt;
       state.isFinished = true;
       clearStoredDrafts();
+      syncPackToCloudInBackground(saved);
 
       const pdfBytes = pdfClient.generateQuestionnairePdfBytes(state);
       const blob = new Blob([pdfBytes], { type: 'application/pdf' });
@@ -2207,6 +2412,7 @@
           } else {
             deleteBrowserSavedPack(item.id);
           }
+          deletePackFromCloudInBackground(item.id);
           if (state.id === item.id) state.id = null;
           await openSavedModal();
         } catch (err) {
@@ -3021,9 +3227,59 @@
   window.StoryBuilderBackup = {
     buildAllPacksBackupPayload,
     mergeImportedBackup,
+    mergeCloudAndLocalPacks,
     getPackFingerprint,
     getBackupDateStamp
   };
+
+  const googleSignInBtn = document.getElementById('googleSignInBtn');
+  if (googleSignInBtn) {
+    googleSignInBtn.addEventListener('click', async () => {
+      const api = cloudSyncApi || window.StoryBuilderCloud;
+      if (!api || typeof api.signInWithGoogle !== 'function') {
+        setCloudSyncFeedback('error', 'Unavailable', 'Google Sign-In SDK is still loading or blocked offline. Guest mode remains ready.');
+        return;
+      }
+      cloudSyncApi = api;
+      try {
+        setCloudSyncFeedback('syncing', 'Signing in...', 'Opening Google Sign-In...');
+        await api.signInWithGoogle();
+      } catch (err) {
+        const code = String((err && err.code) || '');
+        if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+          setCloudSyncFeedback('', 'Local only', 'Sign-in cancelled. Continuing with browser Saved packs.');
+        } else {
+          setCloudSyncFeedback('error', 'Sign-in error', `Google Sign-In failed (${err && err.message ? err.message : 'check popup/network settings'}).`);
+        }
+      }
+    });
+  }
+
+  const googleSignOutBtn = document.getElementById('googleSignOutBtn');
+  if (googleSignOutBtn) {
+    googleSignOutBtn.addEventListener('click', async () => {
+      const api = cloudSyncApi || window.StoryBuilderCloud;
+      if (!api || typeof api.signOutUser !== 'function') return;
+      try {
+        await api.signOutUser();
+        cloudUser = null;
+        updateCloudAuthUi();
+        setCloudSyncFeedback('', '', 'Signed out. Local Saved packs remain stored in your browser.');
+      } catch (err) {
+        setCloudSyncFeedback('error', 'Sign-out error', `Could not sign out: ${err && err.message ? err.message : 'error'}`);
+      }
+    });
+  }
+
+  if (window.StoryBuilderCloud) {
+    bindCloudSyncBridge(window.StoryBuilderCloud);
+  }
+  if (typeof window.addEventListener === 'function') {
+    window.addEventListener('storybuilder:cloud-ready', (e) => {
+      bindCloudSyncBridge((e && e.detail) || window.StoryBuilderCloud);
+    });
+  }
+  updateCloudAuthUi();
 
   // Initialize
   initTheme();
