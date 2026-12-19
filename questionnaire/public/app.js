@@ -5,6 +5,8 @@
   const SESSION_DRAFT_STORAGE_KEY = 'storyBuilder_sessionDraft_v2';
   const SAVED_PACKS_STORAGE_KEY = 'storyBuilder_savedPacks_v1';
   const THEME_STORAGE_KEY = 'storyBuilder_theme_v1';
+  const APP_VERSION = '1.0.0';
+  const BACKUP_FORMAT_VERSION = 'story-builder-backup-v1';
   const gen = window.StoryBuilderGenerator;
   const pdfClient = window.StoryBuilderPdf;
   const packExporter = window.StoryBuilderPackExporter;
@@ -1611,6 +1613,173 @@
     writeBrowserSavedPacks(nextList);
   }
 
+  function showSavedBackupStatus(type, msg) {
+    const el = document.getElementById('savedBackupStatus');
+    if (!el) return;
+    if (!msg) {
+      el.hidden = true;
+      el.textContent = '';
+      el.className = 'saved-backup-status';
+      return;
+    }
+    el.hidden = false;
+    el.className = `saved-backup-status ${type === 'error' ? 'error' : 'success'}`;
+    el.textContent = msg;
+  }
+
+  function getBackupDateStamp(nowDate) {
+    const d = nowDate instanceof Date ? nowDate : new Date();
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  }
+
+  function stableSortJsonValue(val) {
+    if (Array.isArray(val)) return val.map(stableSortJsonValue);
+    if (val && typeof val === 'object') {
+      const out = {};
+      Object.keys(val).sort().forEach((k) => {
+        out[k] = stableSortJsonValue(val[k]);
+      });
+      return out;
+    }
+    return val;
+  }
+
+  function getPackFingerprint(entry) {
+    const rawData = (entry && entry.data && typeof entry.data === 'object' && !Array.isArray(entry.data))
+      ? entry.data
+      : (entry && typeof entry === 'object' ? entry : {});
+    const normalized = normalizeState(rawData);
+    delete normalized.id;
+    delete normalized.createdAt;
+    delete normalized.updatedAt;
+    delete normalized.isFinished;
+    delete normalized._storage;
+    return JSON.stringify(stableSortJsonValue(normalized));
+  }
+
+  function isValidPackCandidate(entry) {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return false;
+    const rawData = (entry.data && typeof entry.data === 'object' && !Array.isArray(entry.data)) ? entry.data : entry;
+    const hasTitleOrId = Boolean(String(entry.title || rawData.title || entry.id || rawData.id || '').trim());
+    const hasFields = ['projectType', 'platforms', 'coreConcept', 'outlineNotes', 'topicPillar', 'mainLength', 'cast', 'locations', 'ugcProduct']
+      .some((key) => Object.prototype.hasOwnProperty.call(rawData, key));
+    return hasTitleOrId || hasFields;
+  }
+
+  function buildSummaryRecordFromCandidate(entry, uniqueId, uniqueTitle) {
+    const nowIso = new Date().toISOString();
+    const rawData = (entry.data && typeof entry.data === 'object' && !Array.isArray(entry.data)) ? entry.data : entry;
+    const normalizedData = normalizeState(rawData);
+    const createdAt = (typeof entry.createdAt === 'string' && entry.createdAt) || (typeof normalizedData.createdAt === 'string' && normalizedData.createdAt) || nowIso;
+    const updatedAt = (typeof entry.updatedAt === 'string' && entry.updatedAt) || (typeof normalizedData.updatedAt === 'string' && normalizedData.updatedAt) || nowIso;
+    const finalTitle = uniqueTitle || normalizedData.title || entry.title || 'Untitled Project Pack';
+    const recordData = {
+      ...normalizedData,
+      title: finalTitle,
+      id: uniqueId,
+      createdAt,
+      updatedAt
+    };
+    return {
+      id: uniqueId,
+      title: finalTitle,
+      packSlug: recordData.packSlug || entry.packSlug || '',
+      projectType: recordData.projectType || entry.projectType || '',
+      platforms: Array.isArray(recordData.platforms) ? recordData.platforms : [],
+      primaryAspectRatio: recordData.primaryAspectRatio || '',
+      createdAt,
+      updatedAt,
+      data: recordData
+    };
+  }
+
+  function buildAllPacksBackupPayload(packs, nowDate) {
+    const list = Array.isArray(packs) ? packs.filter((p) => p && typeof p === 'object') : [];
+    const exportedAt = (nowDate instanceof Date ? nowDate : new Date()).toISOString();
+    return {
+      backupFormat: BACKUP_FORMAT_VERSION,
+      appVersion: APP_VERSION,
+      exportedAt,
+      packCount: list.length,
+      packs: list
+    };
+  }
+
+  function mergeImportedBackup(existingRecords, parsedBackup) {
+    if (!parsedBackup || typeof parsedBackup !== 'object' || Array.isArray(parsedBackup)) {
+      throw new Error('Invalid backup file: expected a JSON backup object.');
+    }
+    if (parsedBackup.backupFormat !== undefined && !String(parsedBackup.backupFormat).startsWith('story-builder-backup')) {
+      throw new Error('Invalid backup file: unrecognized backup format header.');
+    }
+    if (!Array.isArray(parsedBackup.packs)) {
+      throw new Error('Invalid backup file: missing "packs" array.');
+    }
+
+    const existingList = Array.isArray(existingRecords) ? existingRecords.slice() : [];
+    const existingIds = new Set(existingList.map((r) => r && r.id).filter(Boolean));
+    const existingTitles = new Set(existingList.map((r) => String((r && r.title) || '').trim().toLowerCase()).filter(Boolean));
+    const existingFingerprints = new Set(existingList.filter(isValidPackCandidate).map(getPackFingerprint));
+
+    const importedItems = [];
+    let addedCount = 0;
+    let renamedCount = 0;
+    let skippedCount = 0;
+    let invalidCount = 0;
+
+    parsedBackup.packs.forEach((rawEntry, idx) => {
+      if (!isValidPackCandidate(rawEntry)) {
+        invalidCount += 1;
+        return;
+      }
+      const fp = getPackFingerprint(rawEntry);
+      if (existingFingerprints.has(fp)) {
+        skippedCount += 1;
+        return;
+      }
+
+      const rawData = (rawEntry.data && typeof rawEntry.data === 'object' && !Array.isArray(rawEntry.data)) ? rawEntry.data : rawEntry;
+      const baseTitle = String(rawEntry.title || rawData.title || 'Untitled Project Pack').trim() || 'Untitled Project Pack';
+      const rawId = String(rawEntry.id || rawData.id || `${slugify(baseTitle) || 'video-pack'}-imported-${idx + 1}`).trim();
+      const safeBaseId = rawId.replace(/[^a-zA-Z0-9_-]/g, '-').slice(0, 70) || `video-pack-${idx + 1}`;
+
+      let candidateId = safeBaseId;
+      let idCollided = existingIds.has(candidateId);
+      let idSuffix = 1;
+      while (existingIds.has(candidateId)) {
+        idSuffix += 1;
+        candidateId = `${safeBaseId}-imported${idSuffix > 2 ? `-${idSuffix - 1}` : ''}`;
+      }
+
+      let candidateTitle = baseTitle;
+      const titleCollided = existingTitles.has(candidateTitle.toLowerCase());
+      if (idCollided || titleCollided) {
+        let titleSuffix = 1;
+        candidateTitle = `${baseTitle} (Imported)`;
+        while (existingTitles.has(candidateTitle.toLowerCase())) {
+          titleSuffix += 1;
+          candidateTitle = `${baseTitle} (Imported ${titleSuffix})`;
+        }
+        renamedCount += 1;
+      }
+
+      const cleanRecord = buildSummaryRecordFromCandidate(rawEntry, candidateId, candidateTitle);
+      existingIds.add(candidateId);
+      existingTitles.add(candidateTitle.toLowerCase());
+      existingFingerprints.add(fp);
+      importedItems.push(cleanRecord);
+      addedCount += 1;
+    });
+
+    if (parsedBackup.packs.length > 0 && invalidCount === parsedBackup.packs.length) {
+      throw new Error('Invalid backup file: no valid Story Builder packs found.');
+    }
+
+    const merged = [...importedItems, ...existingList];
+    return { merged, addedCount, renamedCount, skippedCount, invalidCount };
+  }
+
   async function detectStorageMode() {
     try {
       const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
@@ -1650,24 +1819,116 @@
   }
 
   async function refreshSavedCount() {
+    const browserItems = readBrowserSavedPacks().map((entry) => ({ ...entry, _storage: 'browser' }));
     if (storageMode === 'local-server') {
       try {
         const res = await fetch('./api/submissions', { cache: 'no-store' });
         if (res.ok) {
           const payload = await res.json();
-          const items = Array.isArray(payload.items) ? payload.items : [];
-          savedCountEl.textContent = String(items.length);
-          return items;
+          const serverItems = (Array.isArray(payload.items) ? payload.items : []).map((entry) => ({ ...entry, _storage: 'server' }));
+          const serverIds = new Set(serverItems.map((entry) => entry && entry.id).filter(Boolean));
+          const combined = [...serverItems, ...browserItems.filter((entry) => entry && !serverIds.has(entry.id))]
+            .sort((a, b) => String((b && b.updatedAt) || '').localeCompare(String((a && a.updatedAt) || '')));
+          savedCountEl.textContent = String(combined.length);
+          return combined;
         }
       } catch (_) {
         // Fallback to browser storage
       }
     }
-    const items = readBrowserSavedPacks()
+    const items = browserItems
       .slice()
       .sort((a, b) => String((b && b.updatedAt) || '').localeCompare(String((a && a.updatedAt) || '')));
     savedCountEl.textContent = String(items.length);
     return items;
+  }
+
+  async function collectAllPacksForBackup() {
+    const browserItems = readBrowserSavedPacks();
+    if (storageMode !== 'local-server') {
+      return browserItems;
+    }
+    const byId = new Map();
+    browserItems.forEach((entry) => {
+      if (entry && entry.id) byId.set(entry.id, entry);
+    });
+    try {
+      const res = await fetch('./api/submissions', { cache: 'no-store' });
+      if (res.ok) {
+        const payload = await res.json();
+        const serverItems = Array.isArray(payload.items) ? payload.items : [];
+        for (const item of serverItems) {
+          if (!item || !item.id || byId.has(item.id)) continue;
+          let fullData = item.data || null;
+          if (!fullData) {
+            try {
+              const detailRes = await fetch(`./api/submissions/${encodeURIComponent(item.id)}`, { cache: 'no-store' });
+              const detailJson = await detailRes.json();
+              if (detailRes.ok && detailJson && detailJson.ok) fullData = detailJson.data;
+            } catch (_) {
+              // Ignore detail error
+            }
+          }
+          if (fullData) {
+            byId.set(item.id, buildSummaryRecordFromCandidate({ ...item, data: fullData }, item.id, item.title || fullData.title));
+          }
+        }
+      }
+    } catch (_) {
+      // Fall back cleanly to localStorage only
+    }
+    return Array.from(byId.values());
+  }
+
+  async function exportAllPacksBackup() {
+    try {
+      const packs = await collectAllPacksForBackup();
+      const now = new Date();
+      const backupPayload = buildAllPacksBackupPayload(packs, now);
+      const filename = `story-builder-backup-${getBackupDateStamp(now)}.json`;
+      const blob = new Blob([JSON.stringify(backupPayload, null, 2) + '\n'], { type: 'application/json' });
+      triggerBlobDownload(blob, filename);
+      const msg = packs.length
+        ? `Exported ${packs.length} saved pack${packs.length === 1 ? '' : 's'} to ${filename}.`
+        : `Exported empty backup file (${filename}). Save a pack anytime to include drafts.`;
+      showSavedBackupStatus('success', msg);
+      showBanner('success', msg);
+    } catch (err) {
+      const msg = `Could not export backup: ${err.message}`;
+      showSavedBackupStatus('error', msg);
+      showBanner('error', msg);
+    }
+  }
+
+  async function handleImportBackupFile(file) {
+    if (!file) return;
+    const text = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ''));
+      reader.onerror = () => reject(new Error('Failed to read backup file'));
+      reader.readAsText(file);
+    });
+    let parsed;
+    try {
+      parsed = JSON.parse(text);
+    } catch (_) {
+      throw new Error('Invalid JSON syntax in selected backup file.');
+    }
+    const existing = readBrowserSavedPacks();
+    const { merged, addedCount, renamedCount, skippedCount, invalidCount } = mergeImportedBackup(existing, parsed);
+    writeBrowserSavedPacks(merged);
+    await openSavedModal({ preserveStatus: true });
+
+    const details = [];
+    if (renamedCount) details.push(`${renamedCount} renamed to avoid conflict`);
+    if (skippedCount) details.push(`${skippedCount} duplicate${skippedCount === 1 ? '' : 's'} skipped`);
+    if (invalidCount) details.push(`${invalidCount} invalid entr${invalidCount === 1 ? 'y' : 'ies'} ignored`);
+    const summaryMsg = addedCount > 0
+      ? `Imported ${addedCount} pack${addedCount === 1 ? '' : 's'} into Saved packs${details.length ? ` (${details.join(', ')})` : ''}.`
+      : `No new packs imported${details.length ? ` (${details.join(', ')})` : ' (backup contained 0 packs)'}.`;
+
+    showSavedBackupStatus('success', summaryMsg);
+    showBanner('success', summaryMsg);
   }
 
   async function saveLocally() {
@@ -1828,7 +2089,11 @@
     showBanner('success', `Exported ${slug}-questionnaire.json.`);
   }
 
-  async function openSavedModal() {
+  async function openSavedModal(opts) {
+    const options = opts && typeof opts === 'object' ? opts : {};
+    if (!options.preserveStatus) {
+      showSavedBackupStatus('', '');
+    }
     savedModal.hidden = false;
     savedModal.setAttribute('aria-hidden', 'false');
     savedListEl.innerHTML = '<p class="modal-subtitle">Loading saved questionnaires...</p>';
@@ -1870,7 +2135,7 @@
       loadBtn.addEventListener('click', async () => {
         try {
           let loadedData = item.data || null;
-          if (storageMode === 'local-server') {
+          if (storageMode === 'local-server' && item._storage !== 'browser' && !loadedData) {
             const res = await fetch(`./api/submissions/${encodeURIComponent(item.id)}`, { cache: 'no-store' });
             const payload = await res.json();
             if (!res.ok || !payload.ok) throw new Error(payload.error || 'Load failed');
@@ -1896,7 +2161,7 @@
       pdfBtn.textContent = 'PDF';
       pdfBtn.addEventListener('click', async () => {
         try {
-          if (storageMode === 'local-server') {
+          if (storageMode === 'local-server' && item._storage !== 'browser') {
             const res = await fetch(`./api/submissions/${encodeURIComponent(item.id)}/pdf`);
             if (!res.ok) throw new Error('PDF download failed');
             const blob = await res.blob();
@@ -1918,7 +2183,7 @@
       zipBtn.addEventListener('click', async () => {
         try {
           let targetData = item.data || null;
-          if (storageMode === 'local-server' && !targetData) {
+          if (storageMode === 'local-server' && item._storage !== 'browser' && !targetData) {
             const res = await fetch(`./api/submissions/${encodeURIComponent(item.id)}`, { cache: 'no-store' });
             const payload = await res.json();
             if (res.ok && payload.ok) targetData = payload.data;
@@ -1936,7 +2201,7 @@
       delBtn.textContent = 'Delete';
       delBtn.addEventListener('click', async () => {
         try {
-          if (storageMode === 'local-server') {
+          if (storageMode === 'local-server' && item._storage !== 'browser') {
             const res = await fetch(`./api/submissions/${encodeURIComponent(item.id)}`, { method: 'DELETE' });
             if (!res.ok) throw new Error('Delete failed');
           } else {
@@ -2724,11 +2989,41 @@
     reader.readAsText(file);
   });
 
-  document.getElementById('openSavedBtn').addEventListener('click', openSavedModal);
+  document.getElementById('openSavedBtn').addEventListener('click', () => openSavedModal());
   document.getElementById('closeSavedBtn').addEventListener('click', closeSavedModal);
   savedModal.addEventListener('click', (e) => {
     if (e.target === savedModal) closeSavedModal();
   });
+
+  const exportAllPacksBtn = document.getElementById('exportAllPacksBtn');
+  if (exportAllPacksBtn) {
+    exportAllPacksBtn.addEventListener('click', exportAllPacksBackup);
+  }
+  const importBackupBtn = document.getElementById('importBackupBtn');
+  const importBackupInput = document.getElementById('importBackupInput');
+  if (importBackupBtn && importBackupInput) {
+    importBackupBtn.addEventListener('click', () => importBackupInput.click());
+    importBackupInput.addEventListener('change', async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      try {
+        await handleImportBackupFile(file);
+      } catch (err) {
+        const msg = `Could not import backup: ${err.message}`;
+        showSavedBackupStatus('error', msg);
+        showBanner('error', msg);
+      } finally {
+        e.target.value = '';
+      }
+    });
+  }
+
+  window.StoryBuilderBackup = {
+    buildAllPacksBackupPayload,
+    mergeImportedBackup,
+    getPackFingerprint,
+    getBackupDateStamp
+  };
 
   // Initialize
   initTheme();

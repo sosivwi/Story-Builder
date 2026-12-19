@@ -1319,6 +1319,14 @@
       <p class="modal-subtitle" id="savedModalSubtitle">
         Stored privately in your browser on this device so you can reload, edit, or export PDF, Pack (.zip), or JSON anytime.
       </p>
+      <div class="saved-backup-bar" id="savedBackupBar">
+        <div class="saved-backup-actions">
+          <button type="button" class="btn-secondary" id="exportAllPacksBtn">Export All Packs (.json)</button>
+          <button type="button" class="btn-secondary" id="importBackupBtn">Import Backup (.json)</button>
+          <input type="file" id="importBackupInput" accept="application/json,.json" hidden>
+        </div>
+        <div class="saved-backup-status" id="savedBackupStatus" role="status" aria-live="polite" hidden></div>
+      </div>
       <div class="saved-list" id="savedList"></div>
     </div>
   </div>
