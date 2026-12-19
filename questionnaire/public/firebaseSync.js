@@ -19,12 +19,12 @@ import {
 } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
 
 const firebaseConfig = {
-  apiKey: 'AIzaSyCe36Uo-4K007mVgwpbizxZEj54_vgtDS4',
-  authDomain: 'my-story-builder-8930d.firebaseapp.com',
-  projectId: 'my-story-builder',
-  storageBucket: 'my-story-builder.firebasestorage.app',
-  messagingSenderId: '473645328400',
-  appId: '1:473645328400:web:f4727e3abd29ccc8fc0295'
+  apiKey: "AIzaSyCe36Uo-4KO07mVgwpbizxZEj54_vgtDS4",
+  authDomain: "my-story-builder-8930d.firebaseapp.com",
+  projectId: "my-story-builder",
+  storageBucket: "my-story-builder.firebasestorage.app",
+  messagingSenderId: "473645328400",
+  appId: "1:473645328400:web:f4727e3abd29ccc8fc0295"
 };
 
 function sanitizeDocId(rawId) {
