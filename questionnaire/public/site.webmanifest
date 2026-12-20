@@ -1,7 +1,7 @@
 {
   "name": "Story Builder",
   "short_name": "Story Builder",
-  "description": "Turn a rough video or AI story idea into a complete production pack (.zip and PDF) with your outline, style, voice, cast, locations, and shot plan in 10 simple steps.",
+  "description": "Plan video and AI stories from idea to production pack and export as PDF or ZIP.",
   "start_url": "/",
   "display": "standalone",
   "theme_color": "#2250d4",
