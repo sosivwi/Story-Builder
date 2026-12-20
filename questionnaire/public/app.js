@@ -1399,7 +1399,7 @@
           setCurrentStep(step.id);
         } else {
           const target = stepPanels.find((p) => Number(p.dataset.step) === step.id);
-          if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          if (target) smoothScrollToElement(target);
         }
       });
 
@@ -1638,7 +1638,120 @@
     markStepVisited(currentStep);
     persistLocalDraft();
     updateLayoutVisibility();
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    smoothScrollToY(0);
+  }
+
+  // Lightweight desktop smooth scroll (Draftline-inspired, faster ~220ms settle)
+  const smoothScrollState = {
+    rafId: null,
+    currentY: typeof window !== 'undefined' ? (window.scrollY || 0) : 0,
+    targetY: typeof window !== 'undefined' ? (window.scrollY || 0) : 0,
+    lastTime: 0,
+    lastProgrammaticY: typeof window !== 'undefined' ? (window.scrollY || 0) : 0
+  };
+
+  function getMaxScrollY() {
+    const docEl = document.documentElement;
+    const bodyEl = document.body;
+    const scrollH = Math.max(docEl ? docEl.scrollHeight : 0, bodyEl ? bodyEl.scrollHeight : 0);
+    return Math.max(0, scrollH - (window.innerHeight || 0));
+  }
+
+  function isSmoothScrollReduced() {
+    return Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  }
+
+  function stopSmoothScroll() {
+    if (smoothScrollState.rafId && typeof window.cancelAnimationFrame === 'function') {
+      window.cancelAnimationFrame(smoothScrollState.rafId);
+    }
+    smoothScrollState.rafId = null;
+    smoothScrollState.lastTime = 0;
+  }
+
+  function syncSmoothScrollState() {
+    const y = typeof window !== 'undefined' ? (window.scrollY || 0) : 0;
+    smoothScrollState.currentY = y;
+    smoothScrollState.targetY = y;
+    smoothScrollState.lastProgrammaticY = y;
+    stopSmoothScroll();
+  }
+
+  function stepSmoothScroll(nowMs) {
+    if (isSmoothScrollReduced() || (savedModal && !savedModal.hidden)) {
+      syncSmoothScrollState();
+      return;
+    }
+    const dtSec = smoothScrollState.lastTime ? Math.min(0.05, Math.max(0.001, (nowMs - smoothScrollState.lastTime) / 1000)) : (1 / 60);
+    smoothScrollState.lastTime = nowMs;
+
+    const maxY = getMaxScrollY();
+    smoothScrollState.targetY = Math.max(0, Math.min(maxY, smoothScrollState.targetY));
+    const diff = smoothScrollState.targetY - smoothScrollState.currentY;
+
+    if (Math.abs(diff) <= 0.6) {
+      smoothScrollState.currentY = smoothScrollState.targetY;
+      smoothScrollState.lastProgrammaticY = smoothScrollState.currentY;
+      window.scrollTo({ top: Math.round(smoothScrollState.currentY), behavior: 'instant' });
+      stopSmoothScroll();
+      return;
+    }
+
+    // Time-delta normalized snappy decay (~18/s -> settles in ~200-260ms cleanly across 60Hz/120Hz+)
+    const alpha = 1 - Math.exp(-18 * dtSec);
+    smoothScrollState.currentY += diff * alpha;
+    smoothScrollState.lastProgrammaticY = smoothScrollState.currentY;
+    window.scrollTo({ top: Math.round(smoothScrollState.currentY), behavior: 'instant' });
+    smoothScrollState.rafId = window.requestAnimationFrame(stepSmoothScroll);
+  }
+
+  function ensureSmoothScrollTick() {
+    if (smoothScrollState.rafId || typeof window.requestAnimationFrame !== 'function') return;
+    smoothScrollState.lastTime = 0;
+    smoothScrollState.rafId = window.requestAnimationFrame(stepSmoothScroll);
+  }
+
+  function smoothScrollToY(destY) {
+    const clamped = Math.max(0, Math.min(getMaxScrollY(), Number(destY) || 0));
+    if (isSmoothScrollReduced() || typeof window.requestAnimationFrame !== 'function' || (savedModal && !savedModal.hidden)) {
+      stopSmoothScroll();
+      window.scrollTo({ top: clamped, behavior: 'instant' });
+      syncSmoothScrollState();
+      return;
+    }
+    if (!smoothScrollState.rafId) {
+      smoothScrollState.currentY = window.scrollY || 0;
+    }
+    smoothScrollState.targetY = clamped;
+    ensureSmoothScrollTick();
+  }
+
+  function smoothScrollToElement(el) {
+    if (!el || typeof el.getBoundingClientRect !== 'function') return;
+    const topbar = document.querySelector('.topbar');
+    const offset = topbar ? (topbar.getBoundingClientRect().height + 12) : 72;
+    const targetTop = (window.scrollY || 0) + el.getBoundingClientRect().top - offset;
+    smoothScrollToY(targetTop);
+  }
+
+  function hasScrollableAncestorForDelta(startEl, deltaY) {
+    let node = startEl && startEl.nodeType === 1 ? startEl : (startEl && startEl.parentElement);
+    while (node && node !== document.body && node !== document.documentElement) {
+      if (node.tagName === 'SELECT') return true;
+      if (typeof window.getComputedStyle === 'function') {
+        const style = window.getComputedStyle(node);
+        const overflowY = style ? style.overflowY : '';
+        if (overflowY === 'auto' || overflowY === 'scroll' || overflowY === 'overlay') {
+          if (node.scrollHeight > node.clientHeight + 1) {
+            if (deltaY > 0 && node.scrollTop + node.clientHeight < node.scrollHeight - 1) return true;
+            if (deltaY < 0 && node.scrollTop > 1) return true;
+            if (node.tagName === 'TEXTAREA') return true;
+          }
+        }
+      }
+      node = node.parentElement;
+    }
+    return false;
   }
 
   function refreshDerivedUi() {
@@ -2527,11 +2640,45 @@
     showBanner('success', `Exported ${slug}-questionnaire.json.`);
   }
 
+  let lockedModalScrollY = 0;
+
+  function lockModalScroll() {
+    const docEl = document.documentElement;
+    if (docEl && docEl.classList && docEl.classList.contains('modal-open')) return;
+    lockedModalScrollY = typeof window !== 'undefined' ? (window.scrollY || 0) : 0;
+    const gap = Math.max(0, (window.innerWidth || 0) - ((docEl && docEl.clientWidth) || 0));
+    if (docEl && docEl.style && typeof docEl.style.setProperty === 'function') {
+      docEl.style.setProperty('--scrollbar-comp', `${gap}px`);
+      docEl.style.setProperty('--locked-scroll-y', `${lockedModalScrollY}px`);
+    }
+    if (docEl && docEl.classList) docEl.classList.add('modal-open');
+    if (document.body && document.body.classList) document.body.classList.add('modal-open');
+    stopSmoothScroll();
+  }
+
+  function unlockModalScroll() {
+    const docEl = document.documentElement;
+    const wasLocked = Boolean(docEl && docEl.classList && docEl.classList.contains('modal-open'));
+    if (docEl && docEl.classList) docEl.classList.remove('modal-open');
+    if (document.body && document.body.classList) document.body.classList.remove('modal-open');
+    if (docEl && docEl.style && typeof docEl.style.setProperty === 'function') {
+      docEl.style.setProperty('--scrollbar-comp', '0px');
+      docEl.style.setProperty('--locked-scroll-y', '0px');
+    }
+    if (wasLocked && typeof window.scrollTo === 'function') {
+      if (document.body) void document.body.offsetHeight;
+      window.scrollTo({ top: lockedModalScrollY, behavior: 'instant' });
+    }
+    lockedModalScrollY = 0;
+    syncSmoothScrollState();
+  }
+
   async function openSavedModal(opts) {
     const options = opts && typeof opts === 'object' ? opts : {};
     if (!options.preserveStatus) {
       showSavedBackupStatus('', '');
     }
+    lockModalScroll();
     savedModal.hidden = false;
     savedModal.setAttribute('aria-hidden', 'false');
     savedListEl.innerHTML = '<p class="modal-subtitle">Loading saved questionnaires...</p>';
@@ -2668,6 +2815,7 @@
   function closeSavedModal() {
     savedModal.hidden = true;
     savedModal.setAttribute('aria-hidden', 'true');
+    unlockModalScroll();
   }
 
   // Event bindings: Step 1 presets & AI UGC Ad Producer intake
@@ -2722,7 +2870,7 @@
     }
     const target = document.getElementById('ugcIntakePanel');
     if (target && !target.hidden) {
-      target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      smoothScrollToElement(target);
     }
     const prod = document.getElementById('ugcProduct');
     if (prod) prod.focus();
@@ -3434,6 +3582,74 @@
   savedModal.addEventListener('click', (e) => {
     if (e.target === savedModal) closeSavedModal();
   });
+  if (typeof document.addEventListener === 'function') {
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && savedModal && !savedModal.hidden) {
+        e.preventDefault();
+        closeSavedModal();
+        return;
+      }
+      if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '].includes(e.key)) {
+        syncSmoothScrollState();
+      }
+    });
+  }
+  if (typeof window.addEventListener === 'function') {
+    window.addEventListener('wheel', (e) => {
+      if (e.defaultPrevented || e.ctrlKey || e.metaKey) return;
+
+      let pixelDelta = e.deltaY;
+      if (e.deltaMode === 1) pixelDelta *= 36;
+      else if (e.deltaMode === 2) pixelDelta *= (window.innerHeight || 800) * 0.85;
+
+      // While modal is open, prevent wheel over backdrop or past modal scroll edges from moving background
+      if (savedModal && !savedModal.hidden) {
+        const dialog = savedModal.querySelector('.modal-dialog');
+        const insideDialog = dialog && e.target && typeof dialog.contains === 'function' && dialog.contains(e.target);
+        if (!insideDialog) {
+          e.preventDefault();
+          return;
+        }
+        if (Math.abs(e.deltaY) >= Math.abs(e.deltaX) && e.deltaY !== 0) {
+          const canScrollModal = hasScrollableAncestorForDelta(e.target, pixelDelta)
+            || (dialog.scrollHeight > dialog.clientHeight + 1
+              && ((pixelDelta > 0 && dialog.scrollTop + dialog.clientHeight < dialog.scrollHeight - 1)
+                || (pixelDelta < 0 && dialog.scrollTop > 1)));
+          if (!canScrollModal) {
+            e.preventDefault();
+          }
+        }
+        return;
+      }
+
+      if (isSmoothScrollReduced()) return;
+      if (Math.abs(e.deltaX) > Math.abs(e.deltaY) || e.deltaY === 0) return;
+
+      if (hasScrollableAncestorForDelta(e.target, pixelDelta)) return;
+
+      e.preventDefault();
+      if (!smoothScrollState.rafId) {
+        smoothScrollState.currentY = window.scrollY || 0;
+        smoothScrollState.targetY = smoothScrollState.currentY;
+      }
+      const maxY = getMaxScrollY();
+      smoothScrollState.targetY = Math.max(0, Math.min(maxY, smoothScrollState.targetY + pixelDelta));
+      ensureSmoothScrollTick();
+    }, { passive: false });
+
+    window.addEventListener('scroll', () => {
+      if (!smoothScrollState.rafId) {
+        smoothScrollState.currentY = window.scrollY || 0;
+        smoothScrollState.targetY = smoothScrollState.currentY;
+        smoothScrollState.lastProgrammaticY = smoothScrollState.currentY;
+        return;
+      }
+      const actualY = window.scrollY || 0;
+      if (Math.abs(actualY - smoothScrollState.lastProgrammaticY) > 2) {
+        syncSmoothScrollState();
+      }
+    }, { passive: true });
+  }
 
   const exportAllPacksBtn = document.getElementById('exportAllPacksBtn');
   if (exportAllPacksBtn) {
