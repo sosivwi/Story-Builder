@@ -141,11 +141,18 @@
   }
 
   function csvCell(value) {
-    const str = String(value === null || value === undefined ? '' : value).replace(/\r?\n/g, ' ');
-    if (/[",]/.test(str)) {
-      return `"${str.replace(/"/g, '""')}"`;
+    if (typeof value === 'number') {
+      return Number.isFinite(value) ? String(value) : '';
     }
-    return str;
+    const rawStr = String(value === null || value === undefined ? '' : value);
+    const flattened = rawStr.replace(/\r?\n/g, ' ');
+    const safeStr = (/^[=+\-@\t\r]/.test(rawStr) || /^[=+\-@\t\r]/.test(flattened))
+      ? `'${flattened}`
+      : flattened;
+    if (/[",\r\t]/.test(safeStr)) {
+      return `"${safeStr.replace(/"/g, '""')}"`;
+    }
+    return safeStr;
   }
 
   function computeAllocations(sceneCount, shotCount, minClipsNeeded = 1) {

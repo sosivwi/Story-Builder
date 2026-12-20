@@ -444,15 +444,38 @@
     }
   }
 
+  const DANGEROUS_OBJECT_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
+  function pickAllowedKeys(sourceObj, allowedKeySet) {
+    const out = {};
+    if (!sourceObj || typeof sourceObj !== 'object' || Array.isArray(sourceObj)) {
+      return out;
+    }
+    Object.keys(sourceObj).forEach((key) => {
+      if (DANGEROUS_OBJECT_KEYS.has(key)) return;
+      if (allowedKeySet.has(key)) {
+        out[key] = sourceObj[key];
+      }
+    });
+    return out;
+  }
+
   function normalizeState(raw) {
+    const safeRaw = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
     const base = createDefaultState();
-    const merged = { ...base, ...(raw || {}) };
-    merged.platforms = Array.isArray(raw && raw.platforms) ? raw.platforms : base.platforms;
-    merged.placements = Array.isArray(raw && raw.placements) ? raw.placements : base.placements;
-    merged.visualPresets = Array.isArray(raw && raw.visualPresets) ? raw.visualPresets : base.visualPresets;
-    merged.cast = Array.isArray(raw && raw.cast) && raw.cast.length ? raw.cast.map((c) => ({ ...createEmptyCast(), ...c })) : [createEmptyCast()];
-    merged.locations = Array.isArray(raw && raw.locations) && raw.locations.length ? raw.locations.map((l) => ({ ...createEmptyLocation(), ...l })) : [createEmptyLocation()];
-    merged.channelGuardrails = Array.isArray(raw && raw.channelGuardrails) ? (raw.channelGuardrails.length ? raw.channelGuardrails : ['None / Custom Only']) : (raw && raw.wellnessGuardrails === true ? ['Health & Wellness'] : [...base.channelGuardrails]);
+    const allowedStateKeys = new Set([...Object.keys(base), 'wellnessGuardrails', 'flowCreditSpendAuthorized']);
+    const allowedCastKeys = new Set(Object.keys(createEmptyCast()));
+    const allowedLocationKeys = new Set(Object.keys(createEmptyLocation()));
+    const filteredRaw = pickAllowedKeys(safeRaw, allowedStateKeys);
+    const merged = { ...base, ...filteredRaw };
+    merged.platforms = Array.isArray(safeRaw.platforms) ? safeRaw.platforms : base.platforms;
+    merged.placements = Array.isArray(safeRaw.placements) ? safeRaw.placements : base.placements;
+    merged.visualPresets = Array.isArray(safeRaw.visualPresets) ? safeRaw.visualPresets : base.visualPresets;
+    const rawCast = Array.isArray(safeRaw.cast) ? safeRaw.cast.filter((c) => c && typeof c === 'object' && !Array.isArray(c)) : [];
+    merged.cast = rawCast.length ? rawCast.map((c) => ({ ...createEmptyCast(), ...pickAllowedKeys(c, allowedCastKeys) })) : [createEmptyCast()];
+    const rawLocs = Array.isArray(safeRaw.locations) ? safeRaw.locations.filter((l) => l && typeof l === 'object' && !Array.isArray(l)) : [];
+    merged.locations = rawLocs.length ? rawLocs.map((l) => ({ ...createEmptyLocation(), ...pickAllowedKeys(l, allowedLocationKeys) })) : [createEmptyLocation()];
+    merged.channelGuardrails = Array.isArray(safeRaw.channelGuardrails) ? (safeRaw.channelGuardrails.length ? safeRaw.channelGuardrails : ['None / Custom Only']) : (safeRaw.wellnessGuardrails === true ? ['Health & Wellness'] : [...base.channelGuardrails]);
     delete merged.wellnessGuardrails;
     merged.cartoonStylePreset = (raw && raw.cartoonStylePreset && ['none', 'ink-cartoon-shorts', 'stylized-narrative-cartoon'].includes(raw.cartoonStylePreset))
       ? raw.cartoonStylePreset
