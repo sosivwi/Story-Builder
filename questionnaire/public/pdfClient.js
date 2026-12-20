@@ -508,9 +508,10 @@
 
     const totalPages = pages.length;
     const pageStreams = pages.map((pageCmds, index) => {
+      const footerCredit = sanitizeWinAnsi('Created with Story Builder by Savvy Collectives — https://mystorybuilder.vercel.app');
       const footerCmds = [
         `0.60 w 0.84 0.87 0.92 RG ${MARGIN_X.toFixed(1)} 40.0 m ${(MARGIN_X + CONTENT_W).toFixed(1)} 40.0 l S`,
-        `BT /F1 8.5 Tf 0.45 0.49 0.56 rg ${MARGIN_X.toFixed(1)} 27.0 Td (${escapePdfText('Story Builder - Pack Questionnaire')}) Tj ET`,
+        `BT /F1 8.5 Tf 0.45 0.49 0.56 rg ${MARGIN_X.toFixed(1)} 27.0 Td (${escapePdfText(footerCredit)}) Tj ET`,
         `BT /F1 8.5 Tf 0.45 0.49 0.56 rg ${(MARGIN_X + CONTENT_W - 55).toFixed(1)} 27.0 Td (${escapePdfText(`Page ${index + 1} of ${totalPages}`)}) Tj ET`
       ];
       return pageCmds.concat(footerCmds).join('\n');

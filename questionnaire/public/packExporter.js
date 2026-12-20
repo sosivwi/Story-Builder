@@ -417,7 +417,10 @@
       '',
       '- Use the scene scripts and `shots.csv` directly to film with a phone/camera, record voiceover, or edit in any video editor.',
       '- **Optional**: If you use Antigravity and Google Flow locally, extract this pack into your workspace folder and follow `03-flow-agent.md` and `04-antigravity.md`.',
-      '- Platform synthetic-media disclosure note: ' + (data.disclosureNotes || 'Disclose realistic AI visuals/voices where required by YouTube, Instagram, Facebook, and TikTok.')
+      '- Platform synthetic-media disclosure note: ' + (data.disclosureNotes || 'Disclose realistic AI visuals/voices where required by YouTube, Instagram, Facebook, and TikTok.'),
+      '',
+      '---',
+      'Created with Story Builder by Savvy Collectives — https://mystorybuilder.vercel.app'
     ].filter((line) => line !== null);
 
     files.push({ path: `${prefix}/README.md`, content: readmeParts.join('\n') + '\n' });
