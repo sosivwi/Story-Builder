@@ -1441,7 +1441,11 @@
             <span class="saved-cloud-name" id="cloudUserLabel"></span>
             <span class="cloud-sync-badge" id="cloudSyncBadge">Cloud synced</span>
           </div>
-          <button type="button" class="btn-ghost" id="googleSignOutBtn">Sign out</button>
+          <button type="button" class="btn-signout" id="googleSignOutBtn">Sign out</button>
+        </div>
+        <div class="saved-cloud-row saved-guest-import-row" id="guestImportRow" hidden>
+          <span class="saved-cloud-hint" id="guestImportHint">Found saved guest packs on this browser.</span>
+          <button type="button" class="btn-secondary" id="importGuestDraftsBtn">Import guest drafts into this account</button>
         </div>
         <div class="saved-cloud-status" id="cloudSyncStatus" role="status" aria-live="polite" hidden></div>
       </div>

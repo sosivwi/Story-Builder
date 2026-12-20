@@ -101,9 +101,10 @@ const cloudApi = {
   },
 
   async fetchCloudPacks(uid) {
-    if (!uid) return [];
+    if (!uid || !auth.currentUser || auth.currentUser.uid !== uid) return [];
     const colRef = collection(db, 'users', uid, 'packs');
     const snap = await getDocs(colRef);
+    if (!auth.currentUser || auth.currentUser.uid !== uid) return [];
     const items = [];
     snap.forEach((docSnap) => {
       const raw = docSnap.data() || {};
@@ -125,7 +126,10 @@ const cloudApi = {
   },
 
   async upsertCloudPack(uid, record) {
-    if (!uid || !record) return;
+    if (!record) return;
+    if (!uid || !auth.currentUser || auth.currentUser.uid !== uid) {
+      throw new Error('Active account changed; cancelled cloud write.');
+    }
     const packId = sanitizeDocId(record.id || (record.data && record.data.id));
     const docRef = doc(db, 'users', uid, 'packs', packId);
     const cleanRecord = stripUndefinedDeep({
@@ -140,11 +144,17 @@ const cloudApi = {
       data: stripUndefinedDeep({ ...(record.data || {}), id: packId }),
       syncedAt: serverTimestamp()
     });
+    if (!auth.currentUser || auth.currentUser.uid !== uid) {
+      throw new Error('Active account changed; cancelled cloud write.');
+    }
     await setDoc(docRef, cleanRecord, { merge: true });
   },
 
   async deleteCloudPack(uid, packId) {
-    if (!uid || !packId) return;
+    if (!packId) return;
+    if (!uid || !auth.currentUser || auth.currentUser.uid !== uid) {
+      throw new Error('Active account changed; cancelled cloud delete.');
+    }
     const docRef = doc(db, 'users', uid, 'packs', sanitizeDocId(packId));
     await deleteDoc(docRef);
   }

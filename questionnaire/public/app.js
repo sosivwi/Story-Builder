@@ -4,6 +4,7 @@
   const LEGACY_DRAFT_STORAGE_KEY = 'storyBuilder_activeDraft_v1';
   const SESSION_DRAFT_STORAGE_KEY = 'storyBuilder_sessionDraft_v2';
   const SAVED_PACKS_STORAGE_KEY = 'storyBuilder_savedPacks_v1';
+  const GUEST_MIGRATION_DONE_KEY = 'storyBuilder_guestMigrated_v1';
   const THEME_STORAGE_KEY = 'storyBuilder_theme_v1';
   const APP_VERSION = '1.0.0';
   const BACKUP_FORMAT_VERSION = 'story-builder-backup-v1';
@@ -352,11 +353,75 @@
     statusBanner.innerHTML = '';
   }
 
-  function clearStoredDrafts() {
+  function getActiveUid() {
+    return cloudUser && cloudUser.uid ? String(cloudUser.uid) : null;
+  }
+
+  function getScopeSuffix(targetUid) {
+    return targetUid ? `uid:${String(targetUid)}` : 'guest';
+  }
+
+  function getScopedPacksKey(targetUid) {
+    return `${SAVED_PACKS_STORAGE_KEY}:${getScopeSuffix(targetUid)}`;
+  }
+
+  function getScopedDraftKey(targetUid) {
+    return `${SESSION_DRAFT_STORAGE_KEY}:${getScopeSuffix(targetUid)}`;
+  }
+
+  function isCurrentScope(expectedUid) {
+    return getActiveUid() === (expectedUid ? String(expectedUid) : null);
+  }
+
+  function clearUidCachedStorage(targetUid) {
+    if (!targetUid) return;
+    try {
+      localStorage.removeItem(getScopedPacksKey(targetUid));
+    } catch (_) {}
+    try {
+      sessionStorage.removeItem(getScopedDraftKey(targetUid));
+    } catch (_) {}
+  }
+
+  function migrateLegacyGuestStorageOnce() {
     try {
       localStorage.removeItem(LEGACY_DRAFT_STORAGE_KEY);
     } catch (_) {}
     try {
+      if (localStorage.getItem(GUEST_MIGRATION_DONE_KEY) === '1') return;
+      const legacyRaw = localStorage.getItem(SAVED_PACKS_STORAGE_KEY);
+      if (legacyRaw) {
+        const parsed = JSON.parse(legacyRaw);
+        if (Array.isArray(parsed) && parsed.length) {
+          const existingGuest = readBrowserSavedPacks(null);
+          const mergedGuest = mergeImportedBackup(existingGuest, {
+            backupFormat: BACKUP_FORMAT_VERSION,
+            packs: parsed
+          });
+          writeBrowserSavedPacks(mergedGuest.merged, null);
+        }
+        localStorage.removeItem(SAVED_PACKS_STORAGE_KEY);
+      }
+      localStorage.setItem(GUEST_MIGRATION_DONE_KEY, '1');
+    } catch (_) {
+      // Ignore storage quota/JSON errors cleanly
+    }
+    try {
+      const legacySession = sessionStorage.getItem(SESSION_DRAFT_STORAGE_KEY);
+      const guestDraftKey = getScopedDraftKey(null);
+      if (legacySession && !sessionStorage.getItem(guestDraftKey)) {
+        sessionStorage.setItem(guestDraftKey, legacySession);
+      }
+      sessionStorage.removeItem(SESSION_DRAFT_STORAGE_KEY);
+    } catch (_) {}
+  }
+
+  function clearStoredDrafts(targetUid = getActiveUid()) {
+    try {
+      localStorage.removeItem(LEGACY_DRAFT_STORAGE_KEY);
+    } catch (_) {}
+    try {
+      sessionStorage.removeItem(getScopedDraftKey(targetUid));
       sessionStorage.removeItem(SESSION_DRAFT_STORAGE_KEY);
     } catch (_) {}
   }
@@ -407,34 +472,36 @@
     );
   }
 
-  function persistLocalDraft() {
+  function persistLocalDraft(targetUid = getActiveUid()) {
     // Always remove legacy localStorage draft so completed drafts never auto-restore across refreshes/sessions
     try {
       localStorage.removeItem(LEGACY_DRAFT_STORAGE_KEY);
     } catch (_) {}
+    const scopedDraftKey = getScopedDraftKey(targetUid);
     try {
       if (isDraftFinished(state) || !hasMeaningfulProgress(state)) {
-        sessionStorage.removeItem(SESSION_DRAFT_STORAGE_KEY);
+        sessionStorage.removeItem(scopedDraftKey);
       } else {
-        sessionStorage.setItem(SESSION_DRAFT_STORAGE_KEY, JSON.stringify(state));
+        sessionStorage.setItem(scopedDraftKey, JSON.stringify(state));
       }
     } catch (_) {
       // Ignore storage quota errors cleanly
     }
   }
 
-  function loadLocalDraft() {
+  function loadLocalDraft(targetUid = getActiveUid()) {
     // Discard any legacy localStorage draft from earlier versions
     try {
       localStorage.removeItem(LEGACY_DRAFT_STORAGE_KEY);
     } catch (_) {}
+    const scopedDraftKey = getScopedDraftKey(targetUid);
     try {
-      const raw = sessionStorage.getItem(SESSION_DRAFT_STORAGE_KEY);
+      const raw = sessionStorage.getItem(scopedDraftKey);
       if (!raw) return false;
       const parsed = JSON.parse(raw);
       const normalized = normalizeState(parsed);
       if (isDraftFinished(normalized)) {
-        sessionStorage.removeItem(SESSION_DRAFT_STORAGE_KEY);
+        sessionStorage.removeItem(scopedDraftKey);
         return false;
       }
       state = normalized;
@@ -442,6 +509,27 @@
     } catch (_) {
       return false;
     }
+  }
+
+  function resetEditorToScope(targetUid) {
+    state = createDefaultState();
+    slugEditedManually = false;
+    shotCountManual = false;
+    channelGuardrailsManual = false;
+    undoRegenSnapshot = null;
+    activeCameraCategory = 'All';
+    cameraSearchQuery = '';
+    if (cameraSearchInput) cameraSearchInput.value = '';
+    const restoredScoped = loadLocalDraft(targetUid);
+    if (restoredScoped && state.packSlug) slugEditedManually = true;
+    syncFormFromState();
+    setCurrentStep(1);
+    updateSaveIndicator(
+      restoredScoped
+        ? (state.id ? `Draft loaded (${state.id})` : 'Browser draft restored')
+        : (targetUid ? 'Cloud account ready' : 'Local draft ready'),
+      Boolean(restoredScoped && state.id)
+    );
   }
 
   const DANGEROUS_OBJECT_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
@@ -1584,9 +1672,9 @@
     return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
   }
 
-  function readBrowserSavedPacks() {
+  function readBrowserSavedPacks(targetUid = getActiveUid()) {
     try {
-      const raw = localStorage.getItem(SAVED_PACKS_STORAGE_KEY);
+      const raw = localStorage.getItem(getScopedPacksKey(targetUid));
       if (!raw) return [];
       const parsed = JSON.parse(raw);
       return Array.isArray(parsed) ? parsed : [];
@@ -1595,13 +1683,13 @@
     }
   }
 
-  function writeBrowserSavedPacks(records) {
-    localStorage.setItem(SAVED_PACKS_STORAGE_KEY, JSON.stringify(records));
+  function writeBrowserSavedPacks(records, targetUid = getActiveUid()) {
+    localStorage.setItem(getScopedPacksKey(targetUid), JSON.stringify(records));
   }
 
-  function upsertBrowserSavedPack(payload) {
+  function upsertBrowserSavedPack(payload, targetUid = getActiveUid()) {
     const nowIso = new Date().toISOString();
-    const list = readBrowserSavedPacks();
+    const list = readBrowserSavedPacks(targetUid);
     const existingId = payload && payload.id && /^[a-zA-Z0-9_-]{3,80}$/.test(String(payload.id)) ? String(payload.id) : null;
     const slugSource = payload.packSlug || payload.title || 'video-pack';
     const id = existingId || `${slugify(slugSource) || 'video-pack'}-${makeTimestampIdSuffix()}`;
@@ -1627,13 +1715,13 @@
     };
 
     const nextList = [summaryRecord, ...list.filter((entry) => entry && entry.id !== id)];
-    writeBrowserSavedPacks(nextList);
+    writeBrowserSavedPacks(nextList, targetUid);
     return summaryRecord;
   }
 
-  function deleteBrowserSavedPack(id) {
-    const nextList = readBrowserSavedPacks().filter((entry) => entry && entry.id !== id);
-    writeBrowserSavedPacks(nextList);
+  function deleteBrowserSavedPack(id, targetUid = getActiveUid()) {
+    const nextList = readBrowserSavedPacks(targetUid).filter((entry) => entry && entry.id !== id);
+    writeBrowserSavedPacks(nextList, targetUid);
   }
 
   function showSavedBackupStatus(type, msg) {
@@ -1892,6 +1980,7 @@
   const GUEST_BANNER_DISMISSED_SESSION_KEY = 'storyBuilder_guestBannerDismissed_v1';
   let guestBannerDismissedInMemory = false;
   let cloudUser = null;
+  let activeAccountUid = null;
   let cloudSyncApi = (typeof window !== 'undefined' && window.StoryBuilderCloud) ? window.StoryBuilderCloud : null;
 
   function isGuestBannerDismissed() {
@@ -1942,12 +2031,31 @@
     const navAccountPill = document.getElementById('navAccountPill');
     const navAccountName = document.getElementById('navAccountName');
     const guestCloudBanner = document.getElementById('guestCloudBanner');
+    const guestImportRow = document.getElementById('guestImportRow');
+    const guestImportHint = document.getElementById('guestImportHint');
+    const importGuestDraftsBtn = document.getElementById('importGuestDraftsBtn');
 
     if (signedOutView) signedOutView.hidden = Boolean(cloudUser);
     if (signedInView) signedInView.hidden = !cloudUser;
     if (navSignInBtn) navSignInBtn.hidden = Boolean(cloudUser);
     if (navAccountPill) navAccountPill.hidden = !cloudUser;
     if (guestCloudBanner) guestCloudBanner.hidden = Boolean(cloudUser) || isGuestBannerDismissed();
+
+    if (guestImportRow) {
+      const guestPacks = cloudUser ? readBrowserSavedPacks(null) : [];
+      if (cloudUser && guestPacks.length > 0) {
+        guestImportRow.hidden = false;
+        const count = guestPacks.length;
+        if (guestImportHint) {
+          guestImportHint.textContent = `${count} guest draft${count === 1 ? '' : 's'} saved on this browser.`;
+        }
+        if (importGuestDraftsBtn) {
+          importGuestDraftsBtn.textContent = `Import ${count} guest draft${count === 1 ? '' : 's'} into this account`;
+        }
+      } else {
+        guestImportRow.hidden = true;
+      }
+    }
 
     if (cloudUser) {
       const hasDistinctName = cloudUser.displayName && cloudUser.email && cloudUser.displayName !== cloudUser.email;
@@ -1966,61 +2074,123 @@
     }
   }
 
-  async function syncPackToCloudInBackground(record) {
-    if (!cloudUser || !cloudSyncApi || !record) return;
+  function verifyCloudUserActive(expectedUid) {
+    if (!expectedUid || !cloudSyncApi || !isCurrentScope(expectedUid)) return false;
+    if (typeof cloudSyncApi.getUser === 'function') {
+      const sdkUser = cloudSyncApi.getUser();
+      if (!sdkUser || sdkUser.uid !== expectedUid) return false;
+    }
+    return true;
+  }
+
+  async function syncPackToCloudInBackground(record, expectedUid = getActiveUid()) {
+    if (!expectedUid || !verifyCloudUserActive(expectedUid) || !record) return;
     setCloudSyncFeedback('syncing', 'Syncing...', 'Syncing to cloud...');
     try {
-      await cloudSyncApi.upsertCloudPack(cloudUser.uid, record);
+      await cloudSyncApi.upsertCloudPack(expectedUid, record);
+      if (!verifyCloudUserActive(expectedUid)) return;
       setCloudSyncFeedback('ok', 'Cloud synced', 'Synced to cloud.');
     } catch (err) {
+      if (!verifyCloudUserActive(expectedUid)) return;
       setCloudSyncFeedback('error', 'Sync paused', `Saved in browser; cloud sync unavailable (${err && err.message ? err.message : 'offline'}).`);
     }
   }
 
-  async function syncMultiplePacksToCloudInBackground(records) {
-    if (!cloudUser || !cloudSyncApi || !Array.isArray(records) || !records.length) return;
+  async function syncMultiplePacksToCloudInBackground(records, expectedUid = getActiveUid()) {
+    if (!expectedUid || !verifyCloudUserActive(expectedUid) || !Array.isArray(records) || !records.length) return;
     setCloudSyncFeedback('syncing', 'Syncing...', `Syncing ${records.length} pack${records.length === 1 ? '' : 's'} to cloud...`);
     try {
-      await Promise.all(records.map((rec) => cloudSyncApi.upsertCloudPack(cloudUser.uid, rec)));
+      for (const rec of records) {
+        if (!verifyCloudUserActive(expectedUid)) return;
+        await cloudSyncApi.upsertCloudPack(expectedUid, rec);
+      }
+      if (!verifyCloudUserActive(expectedUid)) return;
       setCloudSyncFeedback('ok', 'Cloud synced', `Synced ${records.length} pack${records.length === 1 ? '' : 's'} to cloud.`);
     } catch (err) {
+      if (!verifyCloudUserActive(expectedUid)) return;
       setCloudSyncFeedback('error', 'Sync paused', `Saved in browser; cloud sync unavailable (${err && err.message ? err.message : 'offline'}).`);
     }
   }
 
-  async function deletePackFromCloudInBackground(packId) {
-    if (!cloudUser || !cloudSyncApi || !packId) return;
+  async function deletePackFromCloudInBackground(packId, expectedUid = getActiveUid()) {
+    if (!expectedUid || !verifyCloudUserActive(expectedUid) || !packId) return;
     setCloudSyncFeedback('syncing', 'Syncing...', 'Updating cloud...');
     try {
-      await cloudSyncApi.deleteCloudPack(cloudUser.uid, packId);
+      await cloudSyncApi.deleteCloudPack(expectedUid, packId);
+      if (!verifyCloudUserActive(expectedUid)) return;
       setCloudSyncFeedback('ok', 'Cloud synced', 'Synced deletion to cloud.');
     } catch (err) {
+      if (!verifyCloudUserActive(expectedUid)) return;
       setCloudSyncFeedback('error', 'Sync paused', `Removed locally; cloud delete unavailable (${err && err.message ? err.message : 'offline'}).`);
     }
   }
 
-  async function performInitialCloudMergeAndSync(user) {
-    if (!user || !cloudSyncApi) return;
-    setCloudSyncFeedback('syncing', 'Syncing...', 'Merging local and cloud saved packs...');
+  async function performAccountCloudLoad(user) {
+    if (!user || !user.uid || !cloudSyncApi) return;
+    const targetUid = String(user.uid);
+    if (!verifyCloudUserActive(targetUid)) return;
+
+    setCloudSyncFeedback('syncing', 'Syncing...', 'Loading your cloud saved packs...');
     try {
-      const cloudPacks = await cloudSyncApi.fetchCloudPacks(user.uid);
-      const localPacks = readBrowserSavedPacks();
-      const result = mergeCloudAndLocalPacks(localPacks, cloudPacks);
-      writeBrowserSavedPacks(result.merged);
+      const cloudPacks = await cloudSyncApi.fetchCloudPacks(targetUid);
+      if (!verifyCloudUserActive(targetUid)) return;
+
+      const uidLocalPacks = readBrowserSavedPacks(targetUid);
+      const result = mergeCloudAndLocalPacks(uidLocalPacks, cloudPacks);
+      if (!verifyCloudUserActive(targetUid)) return;
+
+      writeBrowserSavedPacks(result.merged, targetUid);
       if (result.toUploadToCloud.length) {
-        await Promise.all(result.toUploadToCloud.map((rec) => cloudSyncApi.upsertCloudPack(user.uid, rec)));
+        for (const rec of result.toUploadToCloud) {
+          if (!verifyCloudUserActive(targetUid)) return;
+          await cloudSyncApi.upsertCloudPack(targetUid, rec);
+        }
       }
+      if (!verifyCloudUserActive(targetUid)) return;
+
       await refreshSavedCount();
+      updateCloudAuthUi();
       if (savedModal && !savedModal.hidden) {
         await openSavedModal({ preserveStatus: true });
       }
       const notes = [];
-      if (result.pulledCount) notes.push(`${result.pulledCount} from cloud`);
-      if (result.uploadedCount) notes.push(`${result.uploadedCount} local uploaded`);
-      if (result.renamedLocalCount) notes.push(`${result.renamedLocalCount} kept as local copy`);
-      setCloudSyncFeedback('ok', 'Cloud synced', notes.length ? `Synced to cloud (${notes.join(', ')}).` : 'Synced to cloud.');
+      if (result.pulledCount) notes.push(`${result.pulledCount} cloud pack${result.pulledCount === 1 ? '' : 's'} loaded`);
+      if (result.uploadedCount) notes.push(`${result.uploadedCount} cached synced`);
+      setCloudSyncFeedback('ok', 'Cloud synced', notes.length ? `Synced to cloud (${notes.join(', ')}).` : 'Synced to cloud (0 saved packs).');
     } catch (err) {
-      setCloudSyncFeedback('error', 'Sync paused', `Signed in, but cloud sync failed (${err && err.message ? err.message : 'offline'}). Browser Saved packs remain active.`);
+      if (!verifyCloudUserActive(targetUid)) return;
+      setCloudSyncFeedback('error', 'Sync paused', `Signed in, but cloud sync failed (${err && err.message ? err.message : 'offline'}). Account cache active.`);
+    }
+  }
+
+  async function handleAccountTransition(nextUser) {
+    const prevUid = activeAccountUid;
+    const nextUid = nextUser && nextUser.uid ? String(nextUser.uid) : null;
+
+    if (prevUid && prevUid !== nextUid) {
+      clearUidCachedStorage(prevUid);
+    }
+
+    cloudUser = nextUser ? { ...nextUser, uid: nextUid } : null;
+    activeAccountUid = nextUid;
+    showSavedBackupStatus('', '');
+
+    if (nextUid) {
+      resetEditorToScope(nextUid);
+      updateCloudAuthUi();
+      await refreshSavedCount();
+      if (savedModal && !savedModal.hidden) {
+        await openSavedModal({ preserveStatus: true });
+      }
+      await performAccountCloudLoad(cloudUser);
+    } else {
+      resetEditorToScope(null);
+      updateCloudAuthUi();
+      setCloudSyncFeedback('', '', prevUid ? 'Signed out. Returned cleanly to guest browser storage.' : '');
+      await refreshSavedCount();
+      if (savedModal && !savedModal.hidden) {
+        await openSavedModal({ preserveStatus: true });
+      }
     }
   }
 
@@ -2029,13 +2199,7 @@
     cloudSyncApi = api;
     api.__storyBuilderBound = true;
     api.onAuthChange(async (user) => {
-      cloudUser = user || null;
-      updateCloudAuthUi();
-      if (cloudUser) {
-        await performInitialCloudMergeAndSync(cloudUser);
-      } else {
-        setCloudSyncFeedback('', '', '');
-      }
+      await handleAccountTransition(user || null);
     });
   }
 
@@ -2078,11 +2242,13 @@
   }
 
   async function refreshSavedCount() {
-    const browserItems = readBrowserSavedPacks().map((entry) => ({ ...entry, _storage: 'browser' }));
-    if (storageMode === 'local-server') {
+    const scopeUid = getActiveUid();
+    const browserItems = readBrowserSavedPacks(scopeUid).map((entry) => ({ ...entry, _storage: 'browser' }));
+    if (storageMode === 'local-server' && !scopeUid) {
       try {
         const res = await fetch('./api/submissions', { cache: 'no-store' });
         if (res.ok) {
+          if (!isCurrentScope(scopeUid)) return [];
           const payload = await res.json();
           const serverItems = (Array.isArray(payload.items) ? payload.items : []).map((entry) => ({ ...entry, _storage: 'server' }));
           const serverIds = new Set(serverItems.map((entry) => entry && entry.id).filter(Boolean));
@@ -2098,13 +2264,16 @@
     const items = browserItems
       .slice()
       .sort((a, b) => String((b && b.updatedAt) || '').localeCompare(String((a && a.updatedAt) || '')));
-    savedCountEl.textContent = String(items.length);
+    if (isCurrentScope(scopeUid)) {
+      savedCountEl.textContent = String(items.length);
+    }
     return items;
   }
 
   async function collectAllPacksForBackup() {
-    const browserItems = readBrowserSavedPacks();
-    if (storageMode !== 'local-server') {
+    const scopeUid = getActiveUid();
+    const browserItems = readBrowserSavedPacks(scopeUid);
+    if (storageMode !== 'local-server' || scopeUid) {
       return browserItems;
     }
     const byId = new Map();
@@ -2173,12 +2342,14 @@
     } catch (_) {
       throw new Error('Invalid JSON syntax in selected backup file.');
     }
-    const existing = readBrowserSavedPacks();
+    const targetUid = getActiveUid();
+    const existing = readBrowserSavedPacks(targetUid);
     const { merged, importedItems, addedCount, renamedCount, skippedCount, invalidCount } = mergeImportedBackup(existing, parsed);
-    writeBrowserSavedPacks(merged);
+    if (!isCurrentScope(targetUid)) return;
+    writeBrowserSavedPacks(merged, targetUid);
     await openSavedModal({ preserveStatus: true });
-    if (importedItems.length) {
-      syncMultiplePacksToCloudInBackground(importedItems);
+    if (importedItems.length && targetUid) {
+      syncMultiplePacksToCloudInBackground(importedItems, targetUid);
     }
 
     const details = [];
@@ -2199,7 +2370,8 @@
     syncFormFromState();
     clearBanner();
 
-    if (storageMode === 'local-server') {
+    const targetUid = getActiveUid();
+    if (storageMode === 'local-server' && !targetUid) {
       try {
         const res = await fetch('./api/save', {
           method: 'POST',
@@ -2210,15 +2382,12 @@
         if (!res.ok || !result.ok) {
           throw new Error(result.error || 'Failed to save locally');
         }
+        if (!isCurrentScope(targetUid)) return;
         state.id = result.id;
         state.createdAt = result.data.createdAt;
         state.updatedAt = result.data.updatedAt;
         state.isFinished = true;
-        clearStoredDrafts();
-        if (cloudUser) {
-          const cloudCopy = upsertBrowserSavedPack(state);
-          syncPackToCloudInBackground(cloudCopy);
-        }
+        clearStoredDrafts(targetUid);
         updateSaveIndicator(`Saved locally (${result.id})`, true);
         showBanner('success', `Saved locally to ${result.files.json} and ${result.files.pdf}. You can reload it anytime from Saved packs.`);
         await refreshSavedCount();
@@ -2233,15 +2402,15 @@
     }
 
     try {
-      const saved = upsertBrowserSavedPack(state);
+      const saved = upsertBrowserSavedPack(state, targetUid);
       state.id = saved.id;
       state.createdAt = saved.createdAt;
       state.updatedAt = saved.updatedAt;
       state.isFinished = true;
-      clearStoredDrafts();
-      syncPackToCloudInBackground(saved);
-      updateSaveIndicator(`Saved in browser (${saved.id})`, true);
-      showBanner('success', 'Saved privately in your browser (Saved packs). Reload anytime or download PDF, Pack (.zip), or JSON.');
+      clearStoredDrafts(targetUid);
+      syncPackToCloudInBackground(saved, targetUid);
+      updateSaveIndicator(targetUid ? `Saved to account (${saved.id})` : `Saved in browser (${saved.id})`, true);
+      showBanner('success', targetUid ? 'Saved to your account and synced to cloud.' : 'Saved privately in your browser (Saved packs). Reload anytime or download PDF, Pack (.zip), or JSON.');
       await refreshSavedCount();
     } catch (err) {
       showBanner('error', `Browser save failed: ${err.message}`);
@@ -2254,7 +2423,8 @@
     syncFormFromState();
     clearBanner();
 
-    if (storageMode === 'local-server') {
+    const targetUid = getActiveUid();
+    if (storageMode === 'local-server' && !targetUid) {
       try {
         const res = await fetch('./api/pdf', {
           method: 'POST',
@@ -2302,13 +2472,13 @@
       if (!pdfClient || typeof pdfClient.generateQuestionnairePdfBytes !== 'function') {
         throw new Error('Client PDF engine unavailable');
       }
-      const saved = upsertBrowserSavedPack(state);
+      const saved = upsertBrowserSavedPack(state, targetUid);
       state.id = saved.id;
       state.createdAt = saved.createdAt;
       state.updatedAt = saved.updatedAt;
       state.isFinished = true;
-      clearStoredDrafts();
-      syncPackToCloudInBackground(saved);
+      clearStoredDrafts(targetUid);
+      syncPackToCloudInBackground(saved, targetUid);
 
       const pdfBytes = pdfClient.generateQuestionnairePdfBytes(state);
       const blob = new Blob([pdfBytes], { type: 'application/pdf' });
@@ -2468,16 +2638,17 @@
       delBtn.className = 'btn-danger-ghost';
       delBtn.textContent = 'Delete';
       delBtn.addEventListener('click', async () => {
+        const targetUid = getActiveUid();
         try {
-          if (storageMode === 'local-server' && item._storage !== 'browser') {
+          if (storageMode === 'local-server' && !targetUid && item._storage !== 'browser') {
             const res = await fetch(`./api/submissions/${encodeURIComponent(item.id)}`, { method: 'DELETE' });
             if (!res.ok) throw new Error('Delete failed');
           } else {
-            deleteBrowserSavedPack(item.id);
+            deleteBrowserSavedPack(item.id, targetUid);
           }
-          deletePackFromCloudInBackground(item.id);
+          deletePackFromCloudInBackground(item.id, targetUid);
           if (state.id === item.id) state.id = null;
-          await openSavedModal();
+          await openSavedModal({ preserveStatus: true });
         } catch (err) {
           showBanner('error', `Delete failed: ${err.message}`);
         }
@@ -3292,7 +3463,11 @@
     mergeImportedBackup,
     mergeCloudAndLocalPacks,
     getPackFingerprint,
-    getBackupDateStamp
+    getBackupDateStamp,
+    getScopedPacksKey,
+    getScopedDraftKey,
+    clearUidCachedStorage,
+    bindCloudSyncBridge
   };
 
   async function triggerGoogleSignIn() {
@@ -3341,15 +3516,49 @@
   if (googleSignOutBtn) {
     googleSignOutBtn.addEventListener('click', async () => {
       const api = cloudSyncApi || window.StoryBuilderCloud;
+      const prevUid = activeAccountUid || (cloudUser && cloudUser.uid ? String(cloudUser.uid) : null);
       if (!api || typeof api.signOutUser !== 'function') return;
       try {
         await api.signOutUser();
-        cloudUser = null;
-        updateCloudAuthUi();
-        setCloudSyncFeedback('', '', 'Signed out. Local Saved packs remain stored in your browser.');
+        await handleAccountTransition(null);
+        if (prevUid) clearUidCachedStorage(prevUid);
       } catch (err) {
         setCloudSyncFeedback('error', 'Sign-out error', `Could not sign out: ${err && err.message ? err.message : 'error'}`);
       }
+    });
+  }
+
+  const importGuestDraftsBtn = document.getElementById('importGuestDraftsBtn');
+  if (importGuestDraftsBtn) {
+    importGuestDraftsBtn.addEventListener('click', async () => {
+      const targetUid = getActiveUid();
+      if (!targetUid) return;
+      const guestPacks = readBrowserSavedPacks(null);
+      if (!guestPacks.length) {
+        updateCloudAuthUi();
+        return;
+      }
+      const accountPacks = readBrowserSavedPacks(targetUid);
+      const { merged, importedItems, addedCount, renamedCount, skippedCount } = mergeImportedBackup(accountPacks, {
+        backupFormat: BACKUP_FORMAT_VERSION,
+        packs: guestPacks
+      });
+      if (!isCurrentScope(targetUid)) return;
+      writeBrowserSavedPacks(merged, targetUid);
+      if (importedItems.length) {
+        await syncMultiplePacksToCloudInBackground(importedItems, targetUid);
+      }
+      if (!isCurrentScope(targetUid)) return;
+      updateCloudAuthUi();
+      await openSavedModal({ preserveStatus: true });
+      const notes = [];
+      if (renamedCount) notes.push(`${renamedCount} renamed`);
+      if (skippedCount) notes.push(`${skippedCount} duplicate${skippedCount === 1 ? '' : 's'} skipped`);
+      const msg = addedCount > 0
+        ? `Imported ${addedCount} guest pack${addedCount === 1 ? '' : 's'} into this account${notes.length ? ` (${notes.join(', ')})` : ''}.`
+        : `All guest packs already exist in this account (${notes.join(', ')}).`;
+      showSavedBackupStatus('success', msg);
+      setCloudSyncFeedback('ok', 'Cloud synced', msg);
     });
   }
 
@@ -3367,7 +3576,8 @@
   initTheme();
   initTopicPillars();
   initPresetBars();
-  const restored = loadLocalDraft();
+  migrateLegacyGuestStorageOnce();
+  const restored = loadLocalDraft(null);
   if (restored && state.packSlug) slugEditedManually = true;
   syncFormFromState();
   updateLayoutVisibility();

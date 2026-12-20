@@ -1404,6 +1404,53 @@ textarea:focus {
   font-size: var(--text-sm);
   font-weight: 600;
   color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.btn-signout {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 7px 14px;
+  min-height: 34px;
+  border-radius: var(--radius-sm);
+  border: 1px solid #fca5a5;
+  background: #fef2f2;
+  color: #b91c1c;
+  font-family: inherit;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: background-color 160ms var(--ease-out), border-color 160ms var(--ease-out), color 160ms var(--ease-out);
+}
+
+.btn-signout:hover,
+.btn-signout:focus-visible {
+  background: #fee2e2;
+  border-color: #f87171;
+  color: #991b1b;
+  outline: none;
+}
+
+html[data-theme="dark"] .btn-signout {
+  background: rgba(239, 68, 68, 0.14);
+  border-color: rgba(248, 113, 113, 0.45);
+  color: #fca5a5;
+}
+
+html[data-theme="dark"] .btn-signout:hover,
+html[data-theme="dark"] .btn-signout:focus-visible {
+  background: rgba(239, 68, 68, 0.24);
+  border-color: rgba(248, 113, 113, 0.72);
+  color: #fecaca;
+}
+
+.saved-guest-import-row {
+  padding-top: 6px;
+  border-top: 1px dashed var(--border);
 }
 
 .cloud-sync-badge {
