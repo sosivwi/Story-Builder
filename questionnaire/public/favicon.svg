@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Story Builder icon">
+  <style>
+    .sb-bg { fill: #2250d4; stroke: #193fb0; stroke-width: 2.5; }
+    .sb-top { fill: #b6c9f7; }
+    .sb-frame { fill: #ffffff; }
+    .sb-play { fill: #2250d4; }
+    @media (prefers-color-scheme: dark) {
+      .sb-bg { fill: #2d5ce0; stroke: #7aa3ff; stroke-width: 2.5; }
+      .sb-top { fill: #96b7ff; }
+      .sb-frame { fill: #edf2fb; }
+      .sb-play { fill: #131a29; }
+    }
+  </style>
+  <rect class="sb-bg" x="3" y="3" width="58" height="58" rx="14"/>
+  <rect class="sb-top" x="14" y="14" width="36" height="6" rx="3"/>
+  <rect class="sb-frame" x="14" y="23" width="36" height="27" rx="5"/>
+  <polygon class="sb-play" points="27,29 27,44 40,36.5"/>
+</svg>
