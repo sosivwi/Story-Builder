@@ -935,6 +935,50 @@
             </div>
           </div>
 
+          <div class="field-group" id="referenceFormulaSection">
+            <label class="field-label">Reference video formula (optional)</label>
+            <p class="field-hint">Optionally apply a proven style, framing, subtitle, and beat structure. Leave on None / Custom or append cues onto your existing notes.</p>
+            <div class="choice-grid two-col-formula" id="referenceFormulaGrid" role="radiogroup" aria-label="Reference video formula presets">
+              <label class="choice-card">
+                <input type="radio" name="referenceVideoFormula" value="none" checked>
+                <span class="choice-title">None / Custom</span>
+                <span class="choice-hint">Keep your own visual look, framing, pacing, and narrative structure.</span>
+              </label>
+              <label class="choice-card">
+                <input type="radio" name="referenceVideoFormula" value="stylized-comedy-rewind">
+                <span class="choice-title">Stylized 2D/3D Comedy — Rewind Hook &amp; Visual Escalation</span>
+                <span class="choice-hint">2D/3D-blend graphic-novel animation (16:9, ~45-67s): payoff-frame rewind, max 1 line/clip, constant motion, color act-shift.</span>
+              </label>
+              <label class="choice-card">
+                <input type="radio" name="referenceVideoFormula" value="cgi-family-sitcom">
+                <span class="choice-title">Polished 3D CGI Family Sitcom — Misunderstanding &amp; Cliffhanger</span>
+                <span class="choice-hint">Warm 3D CGI (16:9 letterboxed in 9:16 with lower-bar captions): 3s misunderstanding hook, recurring cast tension, cliffhanger card (45-60s cut).</span>
+              </label>
+              <label class="choice-card">
+                <input type="radio" name="referenceVideoFormula" value="glossy-3d-encounter-loop">
+                <span class="choice-title">Glossy 3D Character Comedy — Recurring Lead &amp; Encounter Loop</span>
+                <span class="choice-hint">Bright saturated glossy 3D letterboxed comedy: 3s disarming question, signature lead + encounter loop, catchphrase, open ending (45-60s cut).</span>
+              </label>
+              <label class="choice-card">
+                <input type="radio" name="referenceVideoFormula" value="historical-epic-trailer">
+                <span class="choice-title">Photorealistic Historical Epic — 3-Speed Trailer / Short</span>
+                <span class="choice-hint">Teal-and-orange epic (16:9, 30-45s trailer): fog/sunrise scale reveal, symbolic object, Slow->Fast->Slow speed, legacy + disclaimer card.</span>
+              </label>
+              <label class="choice-card">
+                <input type="radio" name="referenceVideoFormula" value="cinematic-spec-commercial">
+                <span class="choice-title">Cinematic Spec Commercial — Muted Visual Story</span>
+                <span class="choice-hint">Dusk/golden poster-frame ad (16:9 or 9:16, ~30s / 5-6 clips): 2 core characters, 100% muted readability, single accent color, 1-line slogan card.</span>
+              </label>
+            </div>
+            <div class="formula-action-bar">
+              <label class="toggle-chip">
+                <input type="checkbox" id="formulaAppendToggle" checked>
+                <span>Preserve existing notes (append cues)</span>
+              </label>
+              <button type="button" class="btn-secondary btn-small" id="undoFormulaBtn" hidden>Undo formula apply</button>
+            </div>
+          </div>
+
           <details class="advanced-details">
             <summary>Advanced details (optional)</summary>
             <div class="advanced-body">

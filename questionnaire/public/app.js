@@ -94,7 +94,21 @@
       subjectType: 'On-camera presenter / narrator',
       appearance: '',
       wardrobe: '',
-      voice: ''
+      voice: '',
+      identityAge: '',
+      identityBuild: '',
+      identityFace: '',
+      identitySurface: '',
+      identityHairHeadwear: '',
+      identityMarkers: '',
+      wardrobeLayers: '',
+      wardrobeFootwear: '',
+      wardrobeAsymmetry: '',
+      sceneState: '',
+      refProp: '',
+      verbatimAnchor: '',
+      doNotChangeLock: '',
+      antiBleedRules: ''
     };
   }
 
@@ -104,16 +118,59 @@
       environment: '',
       lighting: '',
       paletteProps: '',
-      continuityNotes: ''
+      continuityNotes: '',
+      locProportions: '',
+      locDoorsWindows: '',
+      locLandmarks: '',
+      locSceneState: '',
+      mapLeft: '',
+      mapCenter: '',
+      mapRight: '',
+      mapBack: '',
+      mapReverseAngle: '',
+      lightAxisLock: '',
+      locExclusions: ''
     };
   }
 
   function isBlankCast(item) {
-    return !item.name && !item.appearance && !item.wardrobe && !item.voice;
+    return !item.name
+      && !item.appearance
+      && !item.wardrobe
+      && !item.voice
+      && !item.identityAge
+      && !item.identityBuild
+      && !item.identityFace
+      && !item.identitySurface
+      && !item.identityHairHeadwear
+      && !item.identityMarkers
+      && !item.wardrobeLayers
+      && !item.wardrobeFootwear
+      && !item.wardrobeAsymmetry
+      && !item.sceneState
+      && !item.refProp
+      && !item.verbatimAnchor
+      && !item.doNotChangeLock
+      && !item.antiBleedRules;
   }
 
   function isBlankLocation(item) {
-    return !item.name && !item.environment && !item.lighting && !item.paletteProps && !item.continuityNotes;
+    return !item.name
+      && !item.environment
+      && !item.lighting
+      && !item.paletteProps
+      && !item.continuityNotes
+      && !item.locProportions
+      && !item.locDoorsWindows
+      && !item.locLandmarks
+      && !item.locSceneState
+      && !item.mapLeft
+      && !item.mapCenter
+      && !item.mapRight
+      && !item.mapBack
+      && !item.mapReverseAngle
+      && !item.lightAxisLock
+      && !item.locExclusions;
   }
 
   function createDefaultState() {
@@ -177,6 +234,7 @@
       shotFramingRules: '',
       channelGuardrails: ['Education / Explainer'],
       cartoonStylePreset: 'none',
+      referenceVideoFormula: 'none',
       voiceGender: 'Open / Either',
       voiceStyle: '',
       voicePace: '',
@@ -219,6 +277,7 @@
   let shotCountManual = false;
   let channelGuardrailsManual = false;
   let undoRegenSnapshot = null;
+  let undoFormulaSnapshot = null;
   let themeMediaQuery = null;
   let storageMode = 'browser';
   let activeCameraCategory = 'All';
@@ -560,13 +619,29 @@
     merged.placements = Array.isArray(safeRaw.placements) ? safeRaw.placements : base.placements;
     merged.visualPresets = Array.isArray(safeRaw.visualPresets) ? safeRaw.visualPresets : base.visualPresets;
     const rawCast = Array.isArray(safeRaw.cast) ? safeRaw.cast.filter((c) => c && typeof c === 'object' && !Array.isArray(c)) : [];
-    merged.cast = rawCast.length ? rawCast.map((c) => ({ ...createEmptyCast(), ...pickAllowedKeys(c, allowedCastKeys) })) : [createEmptyCast()];
+    merged.cast = rawCast.length
+      ? rawCast.map((c) => {
+        const clean = { ...createEmptyCast(), ...pickAllowedKeys(c, allowedCastKeys) };
+        Object.keys(clean).forEach((k) => { clean[k] = String(clean[k] || ''); });
+        return clean;
+      })
+      : [createEmptyCast()];
     const rawLocs = Array.isArray(safeRaw.locations) ? safeRaw.locations.filter((l) => l && typeof l === 'object' && !Array.isArray(l)) : [];
-    merged.locations = rawLocs.length ? rawLocs.map((l) => ({ ...createEmptyLocation(), ...pickAllowedKeys(l, allowedLocationKeys) })) : [createEmptyLocation()];
+    merged.locations = rawLocs.length
+      ? rawLocs.map((l) => {
+        const clean = { ...createEmptyLocation(), ...pickAllowedKeys(l, allowedLocationKeys) };
+        Object.keys(clean).forEach((k) => { clean[k] = String(clean[k] || ''); });
+        return clean;
+      })
+      : [createEmptyLocation()];
     merged.channelGuardrails = Array.isArray(safeRaw.channelGuardrails) ? (safeRaw.channelGuardrails.length ? safeRaw.channelGuardrails : ['None / Custom Only']) : (safeRaw.wellnessGuardrails === true ? ['Health & Wellness'] : [...base.channelGuardrails]);
     delete merged.wellnessGuardrails;
     merged.cartoonStylePreset = (raw && raw.cartoonStylePreset && ['none', 'ink-cartoon-shorts', 'stylized-narrative-cartoon'].includes(raw.cartoonStylePreset))
       ? raw.cartoonStylePreset
+      : 'none';
+    const knownFormulaIds = gen && gen.REFERENCE_VIDEO_FORMULAS ? Object.keys(gen.REFERENCE_VIDEO_FORMULAS) : ['none'];
+    merged.referenceVideoFormula = (raw && raw.referenceVideoFormula && knownFormulaIds.includes(raw.referenceVideoFormula))
+      ? raw.referenceVideoFormula
       : 'none';
     merged.ugcMode = Boolean((raw && raw.ugcMode === true) || merged.projectType === 'AI UGC Ad Producer');
     merged.ugcProduct = String((raw && raw.ugcProduct) || '');
@@ -807,7 +882,7 @@
       if (el) el.value = state[key] ?? '';
     }
 
-    const radioGroups = ['projectType', 'ugcVisualSource', 'platformBundle', 'outputResolution', 'lengthPreset', 'maxClipPreset', 'outlineMode', 'topicPillar', 'hookStyle', 'cartoonStylePreset', 'brandingPreset', 'voiceGender', 'clipAudioMode'];
+    const radioGroups = ['projectType', 'ugcVisualSource', 'platformBundle', 'outputResolution', 'lengthPreset', 'maxClipPreset', 'outlineMode', 'topicPillar', 'hookStyle', 'cartoonStylePreset', 'referenceVideoFormula', 'brandingPreset', 'voiceGender', 'clipAudioMode'];
     for (const groupName of radioGroups) {
       form.querySelectorAll(`input[name="${groupName}"]`).forEach((r) => {
         r.checked = r.value === state[groupName];
@@ -921,7 +996,7 @@
       if (el) state[key] = el.value;
     }
 
-    const radioGroups = ['projectType', 'ugcVisualSource', 'platformBundle', 'outputResolution', 'lengthPreset', 'maxClipPreset', 'outlineMode', 'topicPillar', 'hookStyle', 'cartoonStylePreset', 'brandingPreset', 'voiceGender', 'clipAudioMode'];
+    const radioGroups = ['projectType', 'ugcVisualSource', 'platformBundle', 'outputResolution', 'lengthPreset', 'maxClipPreset', 'outlineMode', 'topicPillar', 'hookStyle', 'cartoonStylePreset', 'referenceVideoFormula', 'brandingPreset', 'voiceGender', 'clipAudioMode'];
     for (const groupName of radioGroups) {
       const checked = form.querySelector(`input[name="${groupName}"]:checked`);
       if (checked) state[groupName] = checked.value;
@@ -1200,6 +1275,179 @@
       adv.appendChild(advBody);
       block.appendChild(adv);
 
+      const strictLock = document.createElement('details');
+      strictLock.className = 'item-advanced item-strict-lock';
+      const strictSummary = document.createElement('summary');
+      strictSummary.textContent = 'Strict lock details (anti-hallucination)';
+      strictLock.appendChild(strictSummary);
+
+      const strictBody = document.createElement('div');
+      strictBody.className = 'advanced-body';
+
+      const idSec = document.createElement('div');
+      idSec.className = 'strict-lock-section';
+      const idHead = document.createElement('p');
+      idHead.className = 'strict-lock-heading';
+      idHead.textContent = 'Immutable Identity (Locked across every shot)';
+      idSec.appendChild(idHead);
+      const idGrid1 = document.createElement('div');
+      idGrid1.className = 'two-col';
+      idGrid1.appendChild(makeTextField('Age bracket', item.identityAge, 'e.g. Early 30s or Late 50s', (val) => {
+        state.cast[index].identityAge = val;
+        handleStateChanged(false, 7);
+      }));
+      idGrid1.appendChild(makeTextField('Build / height proportions', item.identityBuild, 'e.g. Average medium height, squared shoulders', (val) => {
+        state.cast[index].identityBuild = val;
+        handleStateChanged(false, 7);
+      }));
+      idSec.appendChild(idGrid1);
+      const idGrid2 = document.createElement('div');
+      idGrid2.className = 'two-col';
+      idGrid2.appendChild(makeTextField('Face / head shape & eyes', item.identityFace, 'e.g. Oval face, wide dark brown almond eyes', (val) => {
+        state.cast[index].identityFace = val;
+        handleStateChanged(false, 7);
+      }));
+      idGrid2.appendChild(makeTextField('Surface / skin tone', item.identitySurface, 'e.g. Warm olive tone or matte painted cel', (val) => {
+        state.cast[index].identitySurface = val;
+        handleStateChanged(false, 7);
+      }));
+      idSec.appendChild(idGrid2);
+      const idGrid3 = document.createElement('div');
+      idGrid3.className = 'two-col';
+      idGrid3.appendChild(makeTextField('Hair or headwear (style/length/color)', item.identityHairHeadwear, 'e.g. Chin-length wavy jet-black hair or knit beanie', (val) => {
+        state.cast[index].identityHairHeadwear = val;
+        handleStateChanged(false, 7);
+      }));
+      idGrid3.appendChild(makeTextField('Permanent markers (concrete nouns only)', item.identityMarkers, 'e.g. Thin round brass eyeglasses, small brow scar', (val) => {
+        state.cast[index].identityMarkers = val;
+        handleStateChanged(false, 7);
+      }));
+      idSec.appendChild(idGrid3);
+      strictBody.appendChild(idSec);
+
+      const wardSec = document.createElement('div');
+      wardSec.className = 'strict-lock-section';
+      const wardHead = document.createElement('p');
+      wardHead.className = 'strict-lock-heading';
+      wardHead.textContent = 'Exact Wardrobe Inventory + Left/Right Asymmetry Lock';
+      wardSec.appendChild(wardHead);
+      wardSec.appendChild(makeTextAreaField(
+        'Layer-by-layer garments, materials & exact colors (optional hex notes)',
+        item.wardrobeLayers,
+        'e.g. Heavy ribbed slate-blue sweater (#3A5FCD), matte charcoal wool trousers (#2B2F36). Hex codes stay in markdown notes only.',
+        2,
+        (val) => {
+          state.cast[index].wardrobeLayers = val;
+          checkCastGuardrails();
+          handleStateChanged(false, 7);
+        }
+      ));
+      const wardGrid = document.createElement('div');
+      wardGrid.className = 'two-col';
+      wardGrid.appendChild(makeTextField('Footwear (if any)', item.wardrobeFootwear, 'e.g. Scuffed tan leather boots or none visible', (val) => {
+        state.cast[index].wardrobeFootwear = val;
+        handleStateChanged(false, 7);
+      }));
+      wardGrid.appendChild(makeTextField('Left / right asymmetry lock', item.wardrobeAsymmetry, 'e.g. Silver watch on left wrist, canvas satchel on right shoulder', (val) => {
+        state.cast[index].wardrobeAsymmetry = val;
+        handleStateChanged(false, 7);
+      }));
+      wardSec.appendChild(wardGrid);
+      strictBody.appendChild(wardSec);
+
+      const stateSec = document.createElement('div');
+      stateSec.className = 'strict-lock-section';
+      const stateHead = document.createElement('p');
+      stateHead.className = 'strict-lock-heading';
+      stateHead.textContent = 'Scene State & Hero Prop Slot (Variable per shot)';
+      stateSec.appendChild(stateHead);
+      const stateGrid = document.createElement('div');
+      stateGrid.className = 'two-col';
+      stateGrid.appendChild(makeTextField('Scene state (expression, posture, dust, held prop)', item.sceneState, 'e.g. Slightly startled expression, damp jacket shoulders, holding mug', (val) => {
+        state.cast[index].sceneState = val;
+        handleStateChanged(false, 7);
+      }));
+      stateGrid.appendChild(makeTextField('Hero prop / object reference (optional Ref 2 slot)', item.refProp, 'e.g. Brass pocket watch or glass serum bottle', (val) => {
+        state.cast[index].refProp = val;
+        handleStateChanged(false, 7);
+      }));
+      stateSec.appendChild(stateGrid);
+      strictBody.appendChild(stateSec);
+
+      const anchorSec = document.createElement('div');
+      anchorSec.className = 'strict-lock-section';
+      const anchorHead = document.createElement('p');
+      anchorHead.className = 'strict-lock-heading';
+      anchorHead.textContent = 'Verbatim Anchor String & Negative Lock';
+      anchorSec.appendChild(anchorHead);
+      const anchorField = makeTextAreaField(
+        'Verbatim Anchor String (25-45 words — pasted word-for-word in prompts)',
+        item.verbatimAnchor,
+        'Click "Build from lock fields" or write a fixed 25-45 word summary locking Identity + Wardrobe.',
+        3,
+        (val) => {
+          state.cast[index].verbatimAnchor = val;
+          updateAnchorCount();
+          handleStateChanged(false, 7);
+        }
+      );
+      const anchorTa = anchorField.querySelector('textarea');
+      const helperRow = document.createElement('div');
+      helperRow.className = 'strict-lock-helper-row';
+      const buildAnchorBtn = document.createElement('button');
+      buildAnchorBtn.type = 'button';
+      buildAnchorBtn.className = 'btn-secondary btn-small';
+      buildAnchorBtn.textContent = 'Build from lock fields';
+      const wordBadge = document.createElement('span');
+      wordBadge.className = 'word-count-badge';
+      function updateAnchorCount() {
+        const txt = String(state.cast[index] ? state.cast[index].verbatimAnchor : '').trim();
+        const count = txt ? txt.split(/\s+/).length : 0;
+        wordBadge.textContent = `${count} words (target 25-45)`;
+        wordBadge.classList.toggle('is-in-range', count >= 25 && count <= 45);
+      }
+      updateAnchorCount();
+      buildAnchorBtn.addEventListener('click', () => {
+        if (!gen || typeof gen.buildVerbatimAnchor !== 'function') return;
+        const built = gen.buildVerbatimAnchor(state.cast[index]);
+        if (!built) {
+          showBanner('info', 'Fill any identity or wardrobe fields above first to build the Verbatim Anchor String.');
+          return;
+        }
+        state.cast[index].verbatimAnchor = built;
+        if (anchorTa) anchorTa.value = built;
+        updateAnchorCount();
+        handleStateChanged(false, 7);
+      });
+      helperRow.appendChild(buildAnchorBtn);
+      helperRow.appendChild(wordBadge);
+      anchorField.appendChild(helperRow);
+      anchorSec.appendChild(anchorField);
+
+      anchorSec.appendChild(makeTextField(
+        'Explicit Do-Not-Change / Negative Lock',
+        item.doNotChangeLock,
+        'e.g. No hair/headwear drift, no outfit or color swap, no added accessories or props, no age or proportion shift.',
+        (val) => {
+          state.cast[index].doNotChangeLock = val;
+          handleStateChanged(false, 7);
+        }
+      ));
+      anchorSec.appendChild(makeTextAreaField(
+        'Multi-character anti-bleed rules (when 2+ subjects share a frame)',
+        item.antiBleedRules,
+        'e.g. Contrasting wardrobe colors/materials; assign left vs. right screen side and gaze direction; prefer over-the-shoulder singles over wide two-shots during dialogue.',
+        2,
+        (val) => {
+          state.cast[index].antiBleedRules = val;
+          handleStateChanged(false, 7);
+        }
+      ));
+      strictBody.appendChild(anchorSec);
+
+      strictLock.appendChild(strictBody);
+      block.appendChild(strictLock);
+
       castListEl.appendChild(block);
     });
   }
@@ -1268,6 +1516,130 @@
       advBody.appendChild(gridBottom);
       adv.appendChild(advBody);
       block.appendChild(adv);
+
+      const locLock = document.createElement('details');
+      locLock.className = 'item-advanced item-strict-lock';
+      const locLockSummary = document.createElement('summary');
+      locLockSummary.textContent = 'Strict environment lock (anti-hallucination)';
+      locLock.appendChild(locLockSummary);
+
+      const locLockBody = document.createElement('div');
+      locLockBody.className = 'advanced-body';
+
+      const locIdSec = document.createElement('div');
+      locIdSec.className = 'strict-lock-section';
+      const locIdHead = document.createElement('p');
+      locIdHead.className = 'strict-lock-heading';
+      locIdHead.textContent = 'Location Identity (Permanent architecture — separate from Scene State)';
+      locIdSec.appendChild(locIdHead);
+      locIdSec.appendChild(makeTextField(
+        'Proportions, architectural materials & colors',
+        loc.locProportions,
+        'e.g. Narrow rectangular workshop, matte plaster walls, weathered oak ceiling beams',
+        (val) => {
+          state.locations[index].locProportions = val;
+          handleStateChanged(false, 8);
+        }
+      ));
+      const locIdGrid = document.createElement('div');
+      locIdGrid.className = 'two-col';
+      locIdGrid.appendChild(makeTextField(
+        'Permanent doors, windows & fixed furniture',
+        loc.locDoorsWindows,
+        'e.g. Tall arched window on left wall, single panelled door on back right, fixed counter center',
+        (val) => {
+          state.locations[index].locDoorsWindows = val;
+          handleStateChanged(false, 8);
+        }
+      ));
+      locIdGrid.appendChild(makeTextField(
+        '2-4 unmoving landmarks',
+        loc.locLandmarks,
+        'e.g. Brick archway, brass hanging lamp, tall shelving unit, checkered floor tile border',
+        (val) => {
+          state.locations[index].locLandmarks = val;
+          handleStateChanged(false, 8);
+        }
+      ));
+      locIdSec.appendChild(locIdGrid);
+      locIdSec.appendChild(makeTextField(
+        'Scene state (variable per scene: time, weather, practical lights)',
+        loc.locSceneState,
+        'e.g. Late dusk rain outside window, warm desk lamp switched ON, ceiling pendant OFF',
+        (val) => {
+          state.locations[index].locSceneState = val;
+          handleStateChanged(false, 8);
+        }
+      ));
+      locLockBody.appendChild(locIdSec);
+
+      const mapSec = document.createElement('div');
+      mapSec.className = 'strict-lock-section';
+      const mapHead = document.createElement('p');
+      mapHead.className = 'strict-lock-heading';
+      mapHead.textContent = 'Fixed Spatial Layout Map (Master establishing camera view)';
+      mapSec.appendChild(mapHead);
+      const mapGrid1 = document.createElement('div');
+      mapGrid1.className = 'two-col';
+      mapGrid1.appendChild(makeTextField('Left wall / area', loc.mapLeft, 'e.g. Frosted window + potted plant bench', (val) => {
+        state.locations[index].mapLeft = val;
+        handleStateChanged(false, 8);
+      }));
+      mapGrid1.appendChild(makeTextField('Center', loc.mapCenter, 'e.g. Clear floor walkway + oak table', (val) => {
+        state.locations[index].mapCenter = val;
+        handleStateChanged(false, 8);
+      }));
+      mapSec.appendChild(mapGrid1);
+      const mapGrid2 = document.createElement('div');
+      mapGrid2.className = 'two-col';
+      mapGrid2.appendChild(makeTextField('Right wall / area', loc.mapRight, 'e.g. Built-in bookshelf + bulletin board', (val) => {
+        state.locations[index].mapRight = val;
+        handleStateChanged(false, 8);
+      }));
+      mapGrid2.appendChild(makeTextField('Back / far wall', loc.mapBack, 'e.g. Closed wooden door on right + chalkboard', (val) => {
+        state.locations[index].mapBack = val;
+        handleStateChanged(false, 8);
+      }));
+      mapSec.appendChild(mapGrid2);
+      mapSec.appendChild(makeTextField(
+        'Reverse / side angle note (when camera turns around)',
+        loc.mapReverseAngle,
+        'e.g. Looking toward front entrance reveals coats rack on camera-left and hallway mirror on camera-right',
+        (val) => {
+          state.locations[index].mapReverseAngle = val;
+          handleStateChanged(false, 8);
+        }
+      ));
+      locLockBody.appendChild(mapSec);
+
+      const axisSec = document.createElement('div');
+      axisSec.className = 'strict-lock-section';
+      const axisHead = document.createElement('p');
+      axisHead.className = 'strict-lock-heading';
+      axisHead.textContent = 'Lighting Direction, 180-Degree Axis & Exclusions';
+      axisSec.appendChild(axisHead);
+      axisSec.appendChild(makeTextField(
+        'Lighting direction & 180-degree axis lock',
+        loc.lightAxisLock,
+        'e.g. Daylight from left wall windows casting shadows right; keep camera strictly on front-side of 180-deg line across cuts',
+        (val) => {
+          state.locations[index].lightAxisLock = val;
+          handleStateChanged(false, 8);
+        }
+      ));
+      axisSec.appendChild(makeTextField(
+        'Explicit exclusions ("Must NOT Appear")',
+        loc.locExclusions,
+        'e.g. No extra doors or windows, no moved furniture, no background crowds or vehicles, no garbled signage/text',
+        (val) => {
+          state.locations[index].locExclusions = val;
+          handleStateChanged(false, 8);
+        }
+      ));
+      locLockBody.appendChild(axisSec);
+
+      locLock.appendChild(locLockBody);
+      block.appendChild(locLock);
 
       locationsListEl.appendChild(block);
     });
@@ -1543,8 +1915,9 @@
         rows: [
           ['Channel guardrails', (Array.isArray(state.channelGuardrails) && state.channelGuardrails.length ? state.channelGuardrails.join(', ') : 'None / Custom Only')],
           ['Cartoon visual style preset', (gen && gen.CARTOON_STYLE_PRESETS && gen.CARTOON_STYLE_PRESETS[state.cartoonStylePreset]) ? gen.CARTOON_STYLE_PRESETS[state.cartoonStylePreset].label : 'None / Standard'],
+          ['Reference video formula', (gen && gen.REFERENCE_VIDEO_FORMULAS && gen.REFERENCE_VIDEO_FORMULAS[state.referenceVideoFormula]) ? gen.REFERENCE_VIDEO_FORMULAS[state.referenceVideoFormula].label : 'None / Custom'],
           ['Custom channel rules', state.customRules || '(None)'],
-          ['Cast & subjects', state.cast.map((c, i) => `${i + 1}. ${c.name || 'Unnamed'} - ${c.appearance || 'No details'}`).join('\n')],
+          ['Cast & subjects', state.cast.map((c, i) => `${i + 1}. ${c.name || 'Unnamed'} - ${c.verbatimAnchor || c.appearance || 'No details'}`).join('\n')],
           ['Locations', state.locations.map((l, i) => `${i + 1}. ${l.name || 'Unnamed'} - ${l.environment || 'No details'}`).join('\n')]
         ]
       }
@@ -3154,6 +3527,65 @@
     });
   }
 
+  const referenceFormulaGrid = document.getElementById('referenceFormulaGrid');
+  const undoFormulaBtn = document.getElementById('undoFormulaBtn');
+  if (referenceFormulaGrid) {
+    const formulaDefaultValues = {
+      platformFormattingNotes: 'Keep subjects inside 9:16 vertical UI safe margins\nUse clean legible captions for muted Instagram and Facebook autoplay',
+      brandingMusicNotes: BRANDING_PRESETS.none,
+      pacingNotes: 'Balanced visual rhythm (5-7 sec per shot)'
+    };
+    const isKnownFormulaValue = (key, val) => {
+      if (!gen || !gen.REFERENCE_VIDEO_FORMULAS) return false;
+      return Object.values(gen.REFERENCE_VIDEO_FORMULAS).some((f) => f.fields && f.fields[key] === val);
+    };
+
+    referenceFormulaGrid.addEventListener('change', (e) => {
+      const radio = e.target.closest('input[name="referenceVideoFormula"]');
+      if (!radio) return;
+      const appendToggle = document.getElementById('formulaAppendToggle');
+      const shouldAppend = !appendToggle || appendToggle.checked;
+      const formula = gen && gen.REFERENCE_VIDEO_FORMULAS && gen.REFERENCE_VIDEO_FORMULAS[radio.value];
+
+      if (formula && formula.fields) {
+        const snapshot = { referenceVideoFormula: state.referenceVideoFormula };
+        Object.keys(formula.fields).forEach((k) => {
+          snapshot[k] = state[k];
+        });
+        undoFormulaSnapshot = snapshot;
+
+        state.referenceVideoFormula = radio.value;
+        Object.entries(formula.fields).forEach(([k, val]) => {
+          const cur = String(state[k] || '').trim();
+          if (!cur || cur === formulaDefaultValues[k] || isKnownFormulaValue(k, cur) || !shouldAppend) {
+            state[k] = val;
+          } else if (!cur.includes(val)) {
+            state[k] = `${cur}\n${val}`;
+          }
+        });
+        if (undoFormulaBtn) undoFormulaBtn.hidden = false;
+        syncFormFromState();
+      } else {
+        state.referenceVideoFormula = radio.value || 'none';
+        undoFormulaSnapshot = null;
+        if (undoFormulaBtn) undoFormulaBtn.hidden = true;
+      }
+      handleStateChanged(false, 5);
+    });
+  }
+  if (undoFormulaBtn) {
+    undoFormulaBtn.addEventListener('click', () => {
+      if (!undoFormulaSnapshot) return;
+      Object.entries(undoFormulaSnapshot).forEach(([k, val]) => {
+        state[k] = val;
+      });
+      undoFormulaSnapshot = null;
+      undoFormulaBtn.hidden = true;
+      syncFormFromState();
+      handleStateChanged(false, 5);
+    });
+  }
+
   document.getElementById('visualPresetChips').addEventListener('change', () => {
     readScalarsFromForm();
     if (state.visualPresets.length) {
@@ -3416,6 +3848,8 @@
       || e.target.id === 'customCastNameInput'
       || e.target.id === 'customLocationNameInput'
       || e.target.id === 'cameraSearchInput'
+      || e.target.closest('#referenceFormulaGrid')
+      || e.target.id === 'formulaAppendToggle'
     ) {
       return;
     }
@@ -3439,6 +3873,8 @@
       || e.target.closest('#topicPillarGrid')
       || e.target.closest('#channelGuardrailGrid')
       || e.target.closest('#cartoonStylePresetGrid')
+      || e.target.closest('#referenceFormulaGrid')
+      || e.target.id === 'formulaAppendToggle'
       || e.target.closest('#visualPresetChips')
       || e.target.closest('#brandingPresetGrid')
       || e.target.closest('#compliancePresetChips')

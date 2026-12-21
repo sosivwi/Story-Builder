@@ -105,6 +105,252 @@
     }
   };
 
+  const REFERENCE_VIDEO_FORMULAS = {
+    none: {
+      id: 'none',
+      label: 'None / Custom',
+      summary: 'Keep your own visual look, framing, pacing, and narrative structure.',
+      visualLook: '',
+      framingAndSubtitles: '',
+      flowFeasibleDuration: '',
+      hookAndBeats: '',
+      dialogueAndSound: '',
+      cameraAndMotion: '',
+      actShiftAndEnding: '',
+      fields: null
+    },
+    'stylized-comedy-rewind': {
+      id: 'stylized-comedy-rewind',
+      label: 'Stylized 2D/3D Comedy — Rewind Hook & Visual Escalation',
+      summary: 'Stylized 2D/3D-blend animation with graphic-novel shading, rewind from payoff frame, 1 short line/clip, constant physical motion, and act-shift color change (~45-67s).',
+      visualLook: 'Stylized 2D/3D-blend animation, bold shapes, graphic-novel shading, exaggerated readable expressions (forgiving of AI stiffness); landscape 16:9; ~45-67s.',
+      framingAndSubtitles: 'Landscape 16:9 framing; small centered burned-in bottom subtitles matching sparse dialogue.',
+      flowFeasibleDuration: '~45-67s across 8-12 escalating clips (all clips <= max single-clip limit).',
+      hookAndBeats: 'Open on the funniest/most impossible payoff frame first, then rewind to calm setup -> one simple everyday/domestic conflict escalating visually each clip (normal -> bigger -> absurd -> confrontation -> reset/compromise -> punchline).',
+      dialogueAndSound: 'Sparse dialogue (max 1 short line per clip; reaction close-ups are the script); small centered burned-in bottom subtitles; silence right before the outburst.',
+      cameraAndMotion: 'Punchy cuts between wides and extreme close-ups, quick push-ins on reactions, close-up prop/hand inserts; constant physical movement (nobody stands still delivering lines).',
+      actShiftAndEnding: 'Color/lighting shift marks the act change (e.g., warm golden -> cold blue night); punchline + black title card with series title and creator handle.',
+      fields: {
+        visualMedium: 'Stylized 2D/3D-blend animation, bold shapes, graphic-novel shading, exaggerated readable expressions',
+        visualColorLighting: 'Bold graphic-novel contrast; shift color/lighting dramatically to mark act changes (e.g., warm golden setup -> cold blue night confrontation).',
+        shotFramingRules: 'Open on payoff frame then rewind; punchy cuts between wides, close-up prop/hand inserts, and extreme close-ups; keep subjects in constant physical movement.',
+        captionTimingNotes: 'Max 1 short spoken line per clip with small centered bottom subtitles; reaction close-ups carry the beat.',
+        sfxMusicBalance: 'Punchy comedic SFX and silence drop right before outbursts; keep brief dialogue crystal clear.',
+        sceneTransitionNotes: 'Snap rewind transition after opening hook; color/lighting act shift into final beat + black series/handle title card.',
+        pacingNotes: 'Visual escalation each clip: normal -> bigger -> absurd -> confrontation -> reset/compromise -> punchline (~45-67s).'
+      }
+    },
+    'cgi-family-sitcom': {
+      id: 'cgi-family-sitcom',
+      label: 'Polished 3D CGI Family Sitcom — Misunderstanding & Cliffhanger',
+      summary: 'Feature-quality 3D CGI interiors, 16:9 letterboxed in 9:16 with bold lower-bar captions, instant 3s misunderstanding hook, sitcom escalation, and cliffhanger card (recommended 45-60s Flow cut).',
+      visualLook: 'Polished feature-quality 3D CGI animation with warm photoreal lighting and lived-in interiors.',
+      framingAndSubtitles: 'Landscape 16:9 scene letterboxed inside a 9:16 vertical player with thick top/bottom black bars; large white burned-in subtitles inside the lower black bar (readable muted, never covering faces).',
+      flowFeasibleDuration: 'Full episodic format runs ~2:30+ (many clips); recommended Flow-feasible cut: 45-60s using the exact same beat engine.',
+      hookAndBeats: 'Instant misunderstanding in the first 3 seconds (zero slow setup); recurring household cast with 1 theatrical comic lead (clear obsessive want), 1 calm amused foil, 1 exasperated straight man. Misunderstanding -> lead escalates via their own "solutions" -> reveal/misheard twist -> reversal/damage control -> punchline.',
+      dialogueAndSound: 'Fast sitcom dialogue timing (compatible with any chosen accent/dialect in Voice & Delivery), 1 punchline per clip, short reaction pause after jokes; large white burned-in subtitles in the lower black bar.',
+      cameraAndMotion: 'Mostly static wide/medium room shots cutting to tighter two-shots and reaction close-ups (facepalms, subtle push-ins).',
+      actShiftAndEnding: 'End on a cliffhanger card ("Next part / link in bio").',
+      fields: {
+        visualMedium: 'Polished feature-quality 3D CGI animation with expressive household characters',
+        visualColorLighting: 'Warm photoreal interior lighting and consistent lived-in household color palette across cuts.',
+        platformFormattingNotes: 'Render 16:9 scene letterboxed inside 9:16 vertical player with thick top/bottom black bars; place large white burned-in subtitles inside the lower black bar (never covering faces).',
+        shotFramingRules: 'Mostly static wide/medium room shots cutting to tighter two-shots and reaction close-ups (facepalms, subtle push-ins); short reaction pause after each punchline.',
+        captionTimingNotes: 'Large white burned-in subtitles inside the lower black bar; fast sitcom cadence with 1 punchline per clip.',
+        sfxMusicBalance: 'Crisp fast sitcom dialogue forward with expressive timing beats; light comedic stings after punchlines.',
+        sceneTransitionNotes: 'Tight comedic straight cuts between reaction close-ups; close on a cliffhanger card ("Next part / link in bio").',
+        pacingNotes: 'Instant 3s misunderstanding -> self-inflicted escalations -> misheard reveal -> reversal -> punchline + cliffhanger (recommended 45-60s Flow cut).'
+      }
+    },
+    'glossy-3d-encounter-loop': {
+      id: 'glossy-3d-encounter-loop',
+      label: 'Glossy 3D Character Comedy — Recurring Lead & Encounter Loop',
+      summary: 'Bright saturated glossy 3D animation, letterboxed vertical framing, blunt 3s opening question, recurring lead + encounter loop, quotable catchphrase, and open continuing ending (45-60s cut).',
+      visualLook: 'Bright, saturated AI 3D animation, glossy finish, exaggerated readable facial expressions (inspect lip-sync closely in QA).',
+      framingAndSubtitles: 'Landscape scene letterboxed inside a vertical/near-square frame with thick black bars; large white burned-in subtitles in the lower black bar.',
+      flowFeasibleDuration: 'Full 3-encounter arc runs ~2:55; recommended Flow-feasible cut: 45-60s single-encounter episode using the same loop (with optional 3-encounter scaling).',
+      hookAndBeats: 'Blunt, disarming opening question in the first 3 seconds defining premise and comedy immediately; 1 recurring comic lead with an unmistakable signature outfit/silhouette and single obsessive mission, placed in a fish-out-of-water or contrasting setting. Repeatable pitch -> qualification checks -> unexpected twist -> escape punchline.',
+      dialogueAndSound: 'Signature quotable catchphrase; high dialogue density with large white lower-bar subtitles (readable muted).',
+      cameraAndMotion: 'Hard-cut reaction close-ups and static medium two-shots keeping both characters readable.',
+      actShiftAndEnding: 'Unresolved/open ending — the mission continues in the next episode.',
+      fields: {
+        visualMedium: 'Bright saturated AI 3D animation with glossy finish and exaggerated readable facial expressions (inspect lip-sync in QA)',
+        visualColorLighting: 'High-saturation glossy studio/street palette with crisp contrast separating the lead silhouette from contrasting settings.',
+        platformFormattingNotes: 'Letterbox landscape frame inside vertical/near-square bars; place large white burned-in subtitles in the lower black bar.',
+        shotFramingRules: 'Static medium two-shots paired with hard-cut reaction close-ups; prioritize readable facial reactions and inspect lip-sync closely.',
+        captionTimingNotes: 'Large white burned-in subtitles in lower black bar timed to high-density banter and signature catchphrase.',
+        sfxMusicBalance: 'Lead dialogue punchy and forward with comedic pop accents on reaction cuts.',
+        sceneTransitionNotes: 'Rapid hard cuts on joke beats; finish on an unresolved/open ending continuing the mission.',
+        pacingNotes: '3s disarming opening question -> repeatable pitch & qualification checks -> twist -> escape punchline (recommended 45-60s single-encounter Flow cut).'
+      }
+    },
+    'historical-epic-trailer': {
+      id: 'historical-epic-trailer',
+      label: 'Photorealistic Historical Epic — 3-Speed Trailer / Short',
+      summary: 'Photorealistic live-action epic with teal-and-orange grading, fog/sunrise aerial hook, symbolic object anchor, Slow->Fast->Slow 3-speed pacing, corner watermark, and legacy disclaimer card (30-45s trailer).',
+      visualLook: 'Photorealistic AI live-action historical epic, teal-and-orange grading, golden-hour exteriors, blue night/torchlight interiors, shallow depth of field in close-ups; landscape 16:9.',
+      framingAndSubtitles: 'Landscape 16:9; no burned-in subtitle bar (use subtle corner watermark instead).',
+      flowFeasibleDuration: 'Full 10+ min epics exceed typical credit budgets; recommended Flow-feasible cut: 30-45s trailer cut (scale reveal -> gate/standoff line -> 1 climax beat -> legacy end card).',
+      hookAndBeats: 'Atmospheric aerial/scale reveal emerging from fog/sunrise + deep narrator (no twist needed); anchor theme early through a symbolic object (material value vs. memory/legacy).',
+      dialogueAndSound: 'Narration-led sound design with sparse formal quotable standoff lines and ambient battle/music cues; zero burned-in subtitle bar.',
+      cameraAndMotion: '3-speed pacing: Slow sweeping world-building & fog aerials -> Fast handheld/short-cut action climax with dust/sparks -> Slow elegiac aftermath aerials.',
+      actShiftAndEnding: 'Closed emotional legacy refrain + dark end card with a clear historical-fiction disclaimer.',
+      fields: {
+        visualMedium: 'Photorealistic AI live-action historical epic (golden-hour exteriors, blue torchlight interiors, shallow DOF close-ups)',
+        visualColorLighting: 'Teal-and-orange color grading; fog/golden-hour wide exteriors contrasted with blue night torchlight interiors.',
+        platformFormattingNotes: 'Keep clean 16:9 frame without burned-in subtitle bars; place only a subtle corner watermark if requested.',
+        shotFramingRules: '3-speed pacing: slow sweeping scale reveals -> fast short-cut handheld climax with dust/sparks -> slow elegiac aftermath.',
+        captionTimingNotes: 'Minimal burned-in captions; let narration and formal standoff lines breathe with atmospheric pacing.',
+        sfxMusicBalance: 'Deep narration-led sound design over dramatic orchestral swells and grounded ambient battle/environment SFX.',
+        sceneTransitionNotes: 'Atmospheric fog/light dissolves between slow beats, punchy climax cuts, closing on dark legacy end card + historical-fiction disclaimer.',
+        pacingNotes: 'Recommended 30-45s trailer cut: aerial scale reveal + symbolic object -> standoff line -> 1 fast climax beat -> legacy end card.',
+        brandingMusicNotes: 'Subtle corner watermark + dark closing legacy card containing historical-fiction disclaimer (only when provided/enabled).'
+      }
+    },
+    'cinematic-spec-commercial': {
+      id: 'cinematic-spec-commercial',
+      label: 'Cinematic Spec Commercial — Muted Visual Story',
+      summary: 'Dusk/golden poster-frame aesthetic (16:9 or 9:16), ~30s (5-6 clips of 5s), 2 core characters, 100% muted readability, locked signature accent color, and 1-line slogan card.',
+      visualLook: 'AI commercial aesthetic, dusk/golden lighting, poster-frame shots; landscape 16:9 (adaptable to 9:16).',
+      framingAndSubtitles: 'Must read 100% muted with zero dialogue dependency; lock one signature accent/brand color across hero costume, key prop/bag, and end card.',
+      flowFeasibleDuration: 'Most Flow-feasible format — ~30s (5-6 clips of 5s), 2 core characters, zero dialogue dependency.',
+      hookAndBeats: 'Relatable problem close-up (no dialogue) -> obstacle wide shot (everyday friction/chaos) -> hero in dynamic motion -> delivery/handover -> warm shared payoff -> static clean end card.',
+      dialogueAndSound: 'Zero dialogue dependency (must read 100% muted); expressive ambient sound and cohesive music lift.',
+      cameraAndMotion: 'Smooth dynamic tracking contrasting stuck obstacle vs. free hero, clean poster-frame wide/close-up compositions.',
+      actShiftAndEnding: 'Clean colored end card matching the signature accent color with a crisp 1-line slogan naming the obstacle and promise + wordmark (plus optional spec/series day counter note).',
+      fields: {
+        visualMedium: 'High-polish AI live-action spec commercial with poster-frame compositions',
+        visualColorLighting: 'Dusk/golden-hour warmth with one locked signature accent color repeating across hero wardrobe, key prop/package, and end card.',
+        platformFormattingNotes: 'Designed for 100% muted visual storytelling in 16:9 or 9:16 without relying on heavy speech.',
+        shotFramingRules: 'Poster-frame shots (~5s per clip): problem close-up -> obstacle wide -> smooth tracking hero motion -> handover -> warm payoff -> static slogan end card.',
+        captionTimingNotes: 'Minimal optional kinetic words; end card carries a crisp 1-line slogan (obstacle + promise) and wordmark.',
+        sfxMusicBalance: 'Tactile ambient sound design + cohesive music build carrying emotional payoff (zero dialogue required).',
+        sceneTransitionNotes: 'Motion-matched cuts from obstacle friction into smooth hero glide, settling cleanly onto static brand-color end card.',
+        pacingNotes: '~30s spec commercial (5-6 clips of 5s each) featuring 2 core characters and one signature brand color thread.'
+      }
+    }
+  };
+
+  function stripHexCodes(text) {
+    return String(text || '')
+      .replace(/\(\s*#[0-9a-f]{3,8}(?:\s*[,;/]\s*#[0-9a-f]{3,8})*\s*\)/gi, '')
+      .replace(/#[0-9a-f]{3,8}\b/gi, '')
+      .replace(/\s{2,}/g, ' ')
+      .replace(/\s+([,.;:])/g, '$1')
+      .trim();
+  }
+
+  function buildVerbatimAnchor(castItem) {
+    const c = castItem && typeof castItem === 'object' ? castItem : {};
+    if (!c) return '';
+    const segments = [];
+    const namePart = stripHexCodes(c.name || '');
+    const idParts = [
+      c.identityAge ? `age ${stripHexCodes(c.identityAge)}` : '',
+      stripHexCodes(c.identityBuild || ''),
+      stripHexCodes(c.identityFace || ''),
+      stripHexCodes(c.identitySurface || ''),
+      stripHexCodes(c.identityHairHeadwear || ''),
+      stripHexCodes(c.identityMarkers || '')
+    ].filter(Boolean);
+    const visualFallback = stripHexCodes(c.appearance || '');
+    const wardrobeParts = [
+      stripHexCodes(c.wardrobeLayers || ''),
+      c.wardrobeFootwear ? `footwear: ${stripHexCodes(c.wardrobeFootwear)}` : '',
+      c.wardrobeAsymmetry ? `asymmetry: ${stripHexCodes(c.wardrobeAsymmetry)}` : ''
+    ].filter(Boolean);
+    const wardrobeFallback = stripHexCodes(c.wardrobe || '');
+
+    if (namePart) segments.push(`${namePart}:`);
+    if (idParts.length) {
+      segments.push(idParts.join(', '));
+    } else if (visualFallback) {
+      segments.push(visualFallback);
+    }
+    if (wardrobeParts.length) {
+      segments.push(`wearing ${wardrobeParts.join(', ')}`);
+    } else if (wardrobeFallback) {
+      segments.push(`wearing ${wardrobeFallback}`);
+    }
+    const raw = segments.join(' ').replace(/\s+/g, ' ').trim();
+    if (!raw) return '';
+    const words = raw.split(/\s+/);
+    if (words.length > 45) {
+      return `${words.slice(0, 44).join(' ')}...`;
+    }
+    return raw.endsWith('.') ? raw : `${raw}.`;
+  }
+
+  function buildFourPanelTurnaroundPrompt(castItem, visualStyleContext = '') {
+    const c = castItem && typeof castItem === 'object' ? castItem : {};
+    const subjectName = stripHexCodes(c.name || '') || 'Subject';
+    const styleDesc = stripHexCodes(visualStyleContext) || 'the active project visual style';
+
+    const traitTokens = [
+      c.verbatimAnchor ? stripHexCodes(c.verbatimAnchor) : '',
+      !c.verbatimAnchor && c.appearance ? stripHexCodes(c.appearance) : '',
+      c.identityAge ? `age ${stripHexCodes(c.identityAge)}` : '',
+      c.identityBuild ? `proportions ${stripHexCodes(c.identityBuild)}` : '',
+      c.identityFace ? `face/eyes ${stripHexCodes(c.identityFace)}` : '',
+      c.identitySurface ? `surface/tone ${stripHexCodes(c.identitySurface)}` : '',
+      c.identityHairHeadwear ? `hair/headwear ${stripHexCodes(c.identityHairHeadwear)}` : '',
+      c.identityMarkers ? `markers ${stripHexCodes(c.identityMarkers)}` : '',
+      c.wardrobeLayers ? `garments ${stripHexCodes(c.wardrobeLayers)}` : (!c.verbatimAnchor && c.wardrobe ? `garments ${stripHexCodes(c.wardrobe)}` : ''),
+      c.wardrobeFootwear ? `footwear ${stripHexCodes(c.wardrobeFootwear)}` : '',
+      c.wardrobeAsymmetry ? `left/right asymmetry ${stripHexCodes(c.wardrobeAsymmetry)}` : ''
+    ].filter(Boolean);
+
+    const subjectSpec = traitTokens.length
+      ? `${subjectName} — exact locked traits: ${traitTokens.join('; ')}.`
+      : `${subjectName} — strictly matching the subject description defined in the project pack without inventing unstated traits.`;
+
+    return [
+      `Single wide 16:9 horizontal 4-panel studio character turnaround sheet with clean hairline separation between panels, rendered strictly in ${styleDesc}.`,
+      `Subject specification (pull 100% from defined lock details — never invent unstated gender, skin tone, hair, clothing, or realism): ${subjectSpec}`,
+      'Panel 1 (far left, portrait crop): Large tight head-and-shoulders close-up portrait (near-front / slight angle, calm neutral expression, clearly showing defined facial features, surface render style, hair or headwear, upper neckline, and any defined head/face accessories).',
+      'Panel 2: Full-body front view, standing straight, relaxed neutral posture, arms naturally at sides, head-to-toe including defined footwear (if any).',
+      'Panel 3: Full-body left side profile view, facing left, arms naturally at sides, head-to-toe matching exact head/hair silhouette, profile proportions, outfit shape/fit, and footwear profile (if any).',
+      'Panel 4 (far right): Full-body back view, facing directly away from camera, showing back of head/hair/headwear, back garment construction, sleeves/arms, lower-body silhouette, and footwear (if any) from behind.',
+      'Alignment & backdrop: Top-of-head and foot baselines aligned consistently across Panels 2-4; solid seamless neutral medium-gray studio backdrop across all 4 panels with only a subtle soft floor contact shadow directly under the feet.',
+      'Lighting: Soft, flat, even neutral studio lighting across every panel (no harsh dramatic shadows, no colored rim lights, no mood tinting, no extra props or room scenery).',
+      'Negative constraint: Zero baked-in text, character names, labels, panel numbers, arrows, logos, watermarks, or color/hex swatches drawn anywhere on the image.'
+    ].join(' ');
+  }
+
+  function buildEmptySetLocationPrompt(locItem, visualStyleContext = '') {
+    const l = locItem && typeof locItem === 'object' ? locItem : {};
+    const locName = stripHexCodes(l.name || '') || 'Main Location';
+    const styleDesc = stripHexCodes(visualStyleContext) || 'the active project visual style';
+    const archParts = [
+      l.environment ? stripHexCodes(l.environment) : '',
+      l.locProportions ? `proportions/materials: ${stripHexCodes(l.locProportions)}` : '',
+      l.locDoorsWindows ? `doors/windows/fixed structures: ${stripHexCodes(l.locDoorsWindows)}` : '',
+      l.locLandmarks ? `unmoving landmarks: ${stripHexCodes(l.locLandmarks)}` : '',
+      l.paletteProps ? `palette/fixed props: ${stripHexCodes(l.paletteProps)}` : ''
+    ].filter(Boolean);
+    const spatialParts = [
+      l.mapLeft ? `Left: ${stripHexCodes(l.mapLeft)}` : '',
+      l.mapCenter ? `Center: ${stripHexCodes(l.mapCenter)}` : '',
+      l.mapRight ? `Right: ${stripHexCodes(l.mapRight)}` : '',
+      l.mapBack ? `Back/far wall: ${stripHexCodes(l.mapBack)}` : ''
+    ].filter(Boolean);
+    const lightingParts = [
+      l.lighting ? stripHexCodes(l.lighting) : '',
+      l.locSceneState ? `scene state: ${stripHexCodes(l.locSceneState)}` : '',
+      l.lightAxisLock ? `light/axis lock: ${stripHexCodes(l.lightAxisLock)}` : ''
+    ].filter(Boolean);
+    const exclusions = stripHexCodes(l.locExclusions || '')
+      || 'zero people, zero background crowds or random vehicles, no extra doors or windows, no moved furniture, no garbled signage or baked-in text';
+
+    return [
+      `Empty-set wide establishing still frame (zero people, completely uninhabited set) of "${locName}", rendered in ${styleDesc}.`,
+      archParts.length ? `Permanent architecture: ${archParts.join('; ')}.` : 'Lock permanent room proportions, walls, doorways, and fixed structures.',
+      spatialParts.length ? `Fixed spatial map anchored to master camera: ${spatialParts.join(' | ')}.` : '',
+      lightingParts.length ? `Lighting & shadow direction: ${lightingParts.join('; ')}.` : '',
+      `Strict exclusions (must NOT appear): ${exclusions}. Zero characters or bystanders anywhere in frame.`
+    ].filter(Boolean).join(' ');
+  }
+
   function formatCameraPresetLine(preset) {
     if (!preset) return '';
     return `${preset.name} [${preset.category}] — Camera: ${preset.camera} Movement: ${preset.movement} Speed: ${preset.speed} Framing: ${preset.framing} End: ${preset.endState}`;
@@ -1112,6 +1358,10 @@
         ? ['shot-08', 'shot-14', 'shot-04']
         : ['shot-08', 'shot-02', 'shot-01']);
 
+    const formulaObj = state && REFERENCE_VIDEO_FORMULAS[state.referenceVideoFormula] && REFERENCE_VIDEO_FORMULAS[state.referenceVideoFormula].fields
+      ? REFERENCE_VIDEO_FORMULAS[state.referenceVideoFormula]
+      : null;
+
     return {
       title,
       packSlug: toSafeSlug(title),
@@ -1150,6 +1400,7 @@
       oneMovePerShotRule: true,
       selectedCameraMovements: defaultCameraIds,
       cameraMovementNotes: formatCameraMovementsSummary(defaultCameraIds),
+      ...(formulaObj ? formulaObj.fields : {}),
       ...(state && CARTOON_STYLE_PRESETS[state.cartoonStylePreset] && CARTOON_STYLE_PRESETS[state.cartoonStylePreset].fields
         ? CARTOON_STYLE_PRESETS[state.cartoonStylePreset].fields
         : {})
@@ -1159,6 +1410,11 @@
   const exportedApi = {
     CHANNEL_GUARDRAIL_PRESETS,
     CARTOON_STYLE_PRESETS,
+    REFERENCE_VIDEO_FORMULAS,
+    stripHexCodes,
+    buildVerbatimAnchor,
+    buildFourPanelTurnaroundPrompt,
+    buildEmptySetLocationPrompt,
     ONE_MOVE_PER_SHOT_RULE,
     CAMERA_MOVEMENT_CATEGORIES,
     CAMERA_MOVEMENTS,

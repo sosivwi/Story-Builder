@@ -165,11 +165,31 @@
     const castText = castList.length
       ? castList
           .map((c, idx) => {
+            const idParts = [
+              c.identityAge ? `Age: ${c.identityAge}` : '',
+              c.identityBuild ? `Build: ${c.identityBuild}` : '',
+              c.identityFace ? `Face/Eyes: ${c.identityFace}` : '',
+              c.identitySurface ? `Surface/Tone: ${c.identitySurface}` : '',
+              c.identityHairHeadwear ? `Hair/Headwear: ${c.identityHairHeadwear}` : '',
+              c.identityMarkers ? `Markers: ${c.identityMarkers}` : ''
+            ].filter(Boolean);
+            const wardParts = [
+              c.wardrobeLayers ? `Layers: ${c.wardrobeLayers}` : '',
+              c.wardrobeFootwear ? `Footwear: ${c.wardrobeFootwear}` : '',
+              c.wardrobeAsymmetry ? `L/R Asymmetry: ${c.wardrobeAsymmetry}` : ''
+            ].filter(Boolean);
             const parts = [
               `${idx + 1}. ${formatTextValue(c.name, 'Unnamed Subject')} (${formatTextValue(c.subjectType, 'General')})`,
               c.appearance ? `   Appearance / Visuals: ${c.appearance}` : null,
               c.wardrobe ? `   Wardrobe / Framing: ${c.wardrobe}` : null,
-              c.voice ? `   Voice / Delivery: ${c.voice}` : null
+              c.voice ? `   Voice / Delivery: ${c.voice}` : null,
+              idParts.length ? `   Immutable Identity Lock: ${idParts.join(' | ')}` : null,
+              wardParts.length ? `   Wardrobe & Asymmetry Lock: ${wardParts.join(' | ')}` : null,
+              c.sceneState ? `   Scene State (Variable): ${c.sceneState}` : null,
+              c.refProp ? `   Hero Prop Ref (Ref 2): ${c.refProp}` : null,
+              c.verbatimAnchor ? `   Verbatim Anchor String: ${c.verbatimAnchor}` : null,
+              c.doNotChangeLock ? `   Negative / Do-Not-Change Lock: ${c.doNotChangeLock}` : null,
+              c.antiBleedRules ? `   Anti-Bleed Rules: ${c.antiBleedRules}` : null
             ].filter(Boolean);
             return parts.join('\n');
           })
@@ -180,12 +200,29 @@
     const locationsText = locationsList.length
       ? locationsList
           .map((loc, idx) => {
+            const archParts = [
+              loc.locProportions ? `Proportions/Materials: ${loc.locProportions}` : '',
+              loc.locDoorsWindows ? `Doors/Windows/Fixed: ${loc.locDoorsWindows}` : '',
+              loc.locLandmarks ? `Landmarks: ${loc.locLandmarks}` : ''
+            ].filter(Boolean);
+            const mapParts = [
+              loc.mapLeft ? `Left: ${loc.mapLeft}` : '',
+              loc.mapCenter ? `Center: ${loc.mapCenter}` : '',
+              loc.mapRight ? `Right: ${loc.mapRight}` : '',
+              loc.mapBack ? `Back: ${loc.mapBack}` : ''
+            ].filter(Boolean);
             const parts = [
               `${idx + 1}. ${formatTextValue(loc.name, 'Unnamed Location')}`,
               loc.environment ? `   Setting: ${loc.environment}` : null,
               loc.lighting ? `   Lighting / Time: ${loc.lighting}` : null,
               loc.paletteProps ? `   Palette & Props: ${loc.paletteProps}` : null,
-              loc.continuityNotes ? `   Continuity Lock: ${loc.continuityNotes}` : null
+              loc.continuityNotes ? `   Continuity Lock: ${loc.continuityNotes}` : null,
+              archParts.length ? `   Location Identity (Permanent): ${archParts.join(' | ')}` : null,
+              loc.locSceneState ? `   Scene State (Variable): ${loc.locSceneState}` : null,
+              mapParts.length ? `   Spatial Map: ${mapParts.join(' | ')}` : null,
+              loc.mapReverseAngle ? `   Reverse / Side Angle: ${loc.mapReverseAngle}` : null,
+              loc.lightAxisLock ? `   Lighting & 180-Deg Axis Lock: ${loc.lightAxisLock}` : null,
+              loc.locExclusions ? `   Exclusions (Must NOT Appear): ${loc.locExclusions}` : null
             ].filter(Boolean);
             return parts.join('\n');
           })
@@ -337,6 +374,17 @@
                 ? 'Stylized Narrative Cartoon (multi-location continuity, recurring character/prop/vehicle consistency, clear caption timing, smooth scene transitions)'
                 : 'None / Standard')
           },
+          ...(data.referenceVideoFormula && data.referenceVideoFormula !== 'none'
+            ? [{
+              q: 'Reference Video Formula',
+              a: (() => {
+                const genLib = (typeof window !== 'undefined' && window.StoryBuilderGenerator)
+                  || (typeof require === 'function' ? (() => { try { return require('./generator.js'); } catch (_) { return null; } })() : null);
+                const f = genLib && genLib.REFERENCE_VIDEO_FORMULAS && genLib.REFERENCE_VIDEO_FORMULAS[data.referenceVideoFormula];
+                return f ? `${f.label} — ${f.summary}` : String(data.referenceVideoFormula);
+              })()
+            }]
+            : []),
           { q: 'Selected Visual Style Presets', a: formatTextValue(data.visualPresets, '(None selected)') },
           { q: 'Art / Animation Medium', a: formatTextValue(data.visualMedium) },
           { q: 'Line, Color, Lighting & Shadow Rules', a: formatTextValue(data.visualColorLighting) },
@@ -387,6 +435,7 @@
           },
           { q: 'Clip Audio Return Mode', a: formatTextValue(data.clipAudioMode, 'With audio (dialogue / ambient SFX)') },
           { q: 'Scene-to-Scene Transition Notes', a: formatTextValue(data.sceneTransitionNotes) },
+          { q: '3-Slot Reference & Pre-Video QA Gate', a: 'Slots: Ref 1 = Character Sheet, Ref 2 = Hero Prop (when populated), Ref 3 = Location Sheet. Approve 4-panel character & empty-set location stills first; draft-pass key beats before spending full video credits.' },
           { q: 'Flow Credit / Reference Notes', a: formatTextValue(data.flowNotes) },
           { q: 'Additional Pack / Revision Notes', a: formatTextValue(data.reviewNotes) },
           { q: 'Submission ID & Timestamp', a: `${formatTextValue(data.id, 'Standalone export')} | ${formatTextValue(data.updatedAt || new Date().toISOString())}` }

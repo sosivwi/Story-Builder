@@ -313,6 +313,17 @@
     const cartoonPresetText = cartoonPresetObj && cartoonPresetObj.id !== 'none'
       ? `${cartoonPresetObj.label} — ${cartoonPresetObj.summary}`
       : 'None / Standard';
+    const formulaObj = genLib && genLib.REFERENCE_VIDEO_FORMULAS && genLib.REFERENCE_VIDEO_FORMULAS[data.referenceVideoFormula]
+      ? genLib.REFERENCE_VIDEO_FORMULAS[data.referenceVideoFormula]
+      : null;
+    const formulaText = formulaObj && formulaObj.id !== 'none'
+      ? `${formulaObj.label} — ${formulaObj.summary}`
+      : 'None / Custom';
+    const visualStyleContext = [
+      cartoonPresetObj && cartoonPresetObj.id !== 'none' ? cartoonPresetObj.label : '',
+      visualMediumText,
+      visualColorText
+    ].filter(Boolean).join(', ') || 'the active project visual style';
     const camCatalog = genLib && Array.isArray(genLib.CAMERA_MOVEMENTS) ? genLib.CAMERA_MOVEMENTS : [];
     const oneMoveRuleEnabled = data.oneMovePerShotRule !== false;
     const cameraRuleText = oneMoveRuleEnabled
@@ -370,6 +381,10 @@
       '## Visual Style & Continuity Rules',
       '',
       `- **Cartoon Visual Style Preset**: ${cartoonPresetText}`,
+      `- **Reference Video Formula**: ${formulaText}`,
+      formulaObj && formulaObj.id !== 'none' && formulaObj.flowFeasibleDuration ? `- **Formula Flow-Feasible Pacing Note**: ${formulaObj.flowFeasibleDuration}` : null,
+      formulaObj && formulaObj.id !== 'none' && formulaObj.hookAndBeats ? `- **Formula Hook & Beat Engine**: ${formulaObj.hookAndBeats}` : null,
+      formulaObj && formulaObj.id !== 'none' && formulaObj.actShiftAndEnding ? `- **Formula Act Shift & Ending**: ${formulaObj.actShiftAndEnding}` : null,
       `- **Art / Animation Medium**: ${visualMediumText || '(Not specified)'}`,
       `- **Line, Color, Lighting & Shadow**: ${visualColorText || '(Not specified)'}`,
       `- **Visual Integrity Guardrails**: ${visualGuardrailText}`,
@@ -458,6 +473,45 @@
       castLines.push(`- **Appearance / Visuals**: ${c.appearance || 'Consistent natural framing'}`);
       if (c.wardrobe) castLines.push(`- **Wardrobe / Framing**: ${c.wardrobe}`);
       if (c.voice) castLines.push(`- **Voice / Delivery**: ${c.voice}`);
+
+      const idSpecs = [
+        c.identityAge ? `Age: ${c.identityAge}` : '',
+        c.identityBuild ? `Build/Proportions: ${c.identityBuild}` : '',
+        c.identityFace ? `Face/Eyes: ${c.identityFace}` : '',
+        c.identitySurface ? `Surface/Tone: ${c.identitySurface}` : '',
+        c.identityHairHeadwear ? `Hair/Headwear: ${c.identityHairHeadwear}` : '',
+        c.identityMarkers ? `Permanent Markers: ${c.identityMarkers}` : ''
+      ].filter(Boolean);
+      if (idSpecs.length) castLines.push(`- **Immutable Identity (Locked Across Every Shot)**: ${idSpecs.join(' | ')}`);
+      if (c.wardrobeLayers) castLines.push(`- **Exact Wardrobe Inventory (Hex notes stay in markdown only)**: ${c.wardrobeLayers}`);
+      if (c.wardrobeFootwear) castLines.push(`- **Footwear**: ${c.wardrobeFootwear}`);
+      if (c.wardrobeAsymmetry) castLines.push(`- **Left / Right Asymmetry Lock**: ${c.wardrobeAsymmetry}`);
+      if (c.sceneState) castLines.push(`- **Scene State (Variable per shot — separate from Identity)**: ${c.sceneState}`);
+      if (c.refProp) castLines.push(`- **Hero Prop / Object Slot (ref_2_prop)**: ${c.refProp}`);
+      if (c.verbatimAnchor) castLines.push(`- **Verbatim Anchor String (Paste Word-for-Word)**: ${c.verbatimAnchor}`);
+      if (c.doNotChangeLock) castLines.push(`- **Do-Not-Change / Negative Lock**: ${c.doNotChangeLock}`);
+      if (c.antiBleedRules) {
+        castLines.push(`- **Multi-Character Anti-Bleed Rules**: ${c.antiBleedRules}`);
+      } else if (castList.length >= 2) {
+        castLines.push('- **Multi-Character Anti-Bleed Rules**: Keep contrasting wardrobe colors/materials, assign distinct screen sides (left vs. right) and gaze directions (camera-left / camera-right), and prefer over-the-shoulder singles over wide two-shots during dialogue.');
+      }
+
+      const turnaroundPrompt = genLib && typeof genLib.buildFourPanelTurnaroundPrompt === 'function'
+        ? genLib.buildFourPanelTurnaroundPrompt(c, visualStyleContext)
+        : `Single wide 16:9 horizontal 4-panel studio turnaround sheet for ${c.name || `Subject ${idx + 1}`} rendered in ${visualStyleContext}; Panel 1 portrait crop, Panel 2 full-body front, Panel 3 full-body left profile, Panel 4 full-body back view; aligned head/foot baselines across Panels 2-4; solid seamless neutral medium-gray studio backdrop; flat neutral lighting; zero baked-in text, labels, numbers, logos, or hex swatches.`;
+
+      castLines.push('');
+      castLines.push(`### ${id} — 4-Panel Turnaround Sheet Image Prompt`);
+      castLines.push('```text');
+      castLines.push(turnaroundPrompt);
+      castLines.push('```');
+      castLines.push('');
+      castLines.push(`### ${id} — Pre-Video Character Sheet QA Checklist`);
+      castLines.push('- [ ] **Identity & Features**: Face, eye shape, hair/headwear, and surface/skin tone match identically across Panels 1-4.');
+      castLines.push('- [ ] **Proportions & Posture**: Height proportions, head-top alignment, and foot-baseline alignment match across Panels 2-4.');
+      castLines.push('- [ ] **Outfit & Asymmetry**: Exact garment layers, colors, footwear (if any), and left/right accessories match across all 4 panels.');
+      castLines.push('- [ ] **Clean Backdrop & Zero Text**: Neutral medium-gray seamless studio backdrop, flat neutral lighting, and zero baked-in text/labels/hex swatches.');
+      castLines.push('- [ ] **Flow Upload Note**: Approve this 4-panel sheet before spending video credits (you can optionally crop or generate clean single-angle stills if a tight shot needs one).');
       castLines.push('');
     });
     files.push({ path: `${prefix}/00-cast.md`, content: castLines.join('\n') });
@@ -468,10 +522,11 @@
       '',
       '## Recurring Continuity & Lighting Rules',
       `- **Cartoon Visual Style Preset**: ${cartoonPresetText}`,
+      formulaObj && formulaObj.id !== 'none' ? `- **Reference Video Formula**: ${formulaText}` : null,
       `- **Recurring Prop, Location & Vehicle Continuity**: ${recurringContinuityText || '(Not specified)'}`,
       `- **Lighting & Color Consistency**: ${visualColorText || '(Not specified)'}`,
       ''
-    ];
+    ].filter((line) => line !== null);
     locationsList.forEach((l, idx) => {
       const id = `LOC_${String(idx + 1).padStart(2, '0')}`;
       locLines.push(`## ${id}: ${l.name || `Location ${idx + 1}`}`);
@@ -479,13 +534,46 @@
       if (l.lighting) locLines.push(`- **Lighting / Time**: ${l.lighting}`);
       if (l.paletteProps) locLines.push(`- **Palette & Props**: ${l.paletteProps}`);
       if (l.continuityNotes) locLines.push(`- **Continuity Lock**: ${l.continuityNotes}`);
+
+      const locIdSpecs = [
+        l.locProportions ? `Proportions/Materials: ${l.locProportions}` : '',
+        l.locDoorsWindows ? `Doors/Windows/Fixed: ${l.locDoorsWindows}` : '',
+        l.locLandmarks ? `Unmoving Landmarks: ${l.locLandmarks}` : ''
+      ].filter(Boolean);
+      if (locIdSpecs.length) locLines.push(`- **Location Identity (Permanent Architecture)**: ${locIdSpecs.join(' | ')}`);
+      if (l.locSceneState) locLines.push(`- **Scene State (Variable per scene)**: ${l.locSceneState}`);
+      const spatialSpecs = [
+        l.mapLeft ? `Left: ${l.mapLeft}` : '',
+        l.mapCenter ? `Center: ${l.mapCenter}` : '',
+        l.mapRight ? `Right: ${l.mapRight}` : '',
+        l.mapBack ? `Back: ${l.mapBack}` : ''
+      ].filter(Boolean);
+      if (spatialSpecs.length) locLines.push(`- **Fixed Spatial Layout Map**: ${spatialSpecs.join(' | ')}`);
+      if (l.mapReverseAngle) locLines.push(`- **Reverse / Side Angle Note**: ${l.mapReverseAngle}`);
+      if (l.lightAxisLock) locLines.push(`- **Lighting Direction & 180-Degree Axis Lock**: ${l.lightAxisLock}`);
+      if (l.locExclusions) locLines.push(`- **Explicit Exclusions ("Must NOT Appear")**: ${l.locExclusions}`);
+
+      const emptySetPrompt = genLib && typeof genLib.buildEmptySetLocationPrompt === 'function'
+        ? genLib.buildEmptySetLocationPrompt(l, visualStyleContext)
+        : `Empty-set wide establishing still frame (zero people, completely uninhabited set) of ${l.name || `Location ${idx + 1}`}, rendered in ${visualStyleContext}. Setting: ${l.environment || 'locked permanent space'}. Zero characters, crowds, extra doors, moved furniture, or garbled signage.`;
+
+      locLines.push('');
+      locLines.push(`### ${id} — Empty-Set Wide Establishing Prompt (Zero People)`);
+      locLines.push('```text');
+      locLines.push(emptySetPrompt);
+      locLines.push('```');
+      locLines.push('');
+      locLines.push(`### ${id} — Wide-Before-Tight Approval Checklist`);
+      locLines.push('- [ ] **Empty-Set Approved First**: Confirm this wide establishing still shows zero people/crowds and accurate Left/Center/Right/Back geometry before generating mediums or close-ups.');
+      locLines.push('- [ ] **Lighting & 180-Degree Axis Locked**: Primary light side and shadow direction remain consistent across all cuts (do not flip doors or windows mid-scene).');
+      locLines.push('- [ ] **Exclusions Verified**: No extra doors/windows, no moved fixed structures, and no garbled signage/text.');
       locLines.push('');
     });
     files.push({ path: `${prefix}/01-locations.md`, content: locLines.join('\n') });
 
     // 4. Scenes + shots.csv + 03-flow-agent.md
     const csvRows = [
-      ['shot_id', 'scene', 'clip_name', 'platforms', 'aspect_ratio', 'est_duration_sec', 'cast_refs', 'location_ref', 'spoken_line', 'voice_delivery', 'visual_summary', 'safe_margin_notes', 'status', 'visual_style_lock', 'clip_audio_mode', 'caption_timing', 'transition_notes', 'sfx_music_balance', 'voice_gender', 'camera_movement', 'camera_rule', 'cartoon_style_preset', 'target_total_sec', 'max_clip_sec', 'min_clip_count', 'clip_breakdown', 'resolution'].join(',')
+      ['shot_id', 'scene', 'clip_name', 'platforms', 'aspect_ratio', 'est_duration_sec', 'cast_refs', 'location_ref', 'spoken_line', 'voice_delivery', 'visual_summary', 'safe_margin_notes', 'status', 'visual_style_lock', 'clip_audio_mode', 'caption_timing', 'transition_notes', 'sfx_music_balance', 'voice_gender', 'camera_movement', 'camera_rule', 'cartoon_style_preset', 'target_total_sec', 'max_clip_sec', 'min_clip_count', 'clip_breakdown', 'resolution', 'ref_1_character', 'ref_2_prop', 'ref_3_location'].join(',')
     ];
     const normalizedFlowNotes = data.flowNotes
       ? data.flowNotes.replace(/and pause to report credit usage\./gi, 'and report credit usage inline without pausing to ask permission before credit spend.')
@@ -502,6 +590,7 @@
       `- **Per-Clip Duration Breakdown**: ${clipBreakdown}`,
       `- **Target Total Runtime**: ${totalSec}s (${durationDisplay}; planned shot sum: ${plannedSumSec}s) — keep clips and trims aligned so assembled video hits ${totalSec}s without falling short.`,
       `- **Cartoon Visual Style Preset**: ${cartoonPresetText}`,
+      formulaObj && formulaObj.id !== 'none' ? `- **Reference Video Formula**: ${formulaText}` : null,
       `- **Voice Type (Male / Female)**: ${voiceGenderText}`,
       `- **Camera Movement Rule**: ${cameraRuleText}`,
       `- **Visual Style Lock**: ${styleLockSummary}`,
@@ -512,8 +601,13 @@
       `- **Scene Transitions**: ${sceneTransitionText || '(Not specified)'}`,
       `- **Voice & Delivery Baseline**: ${globalDeliverySummary}`,
       normalizedFlowNotes ? `- **Generation Notes**:\n${normalizedFlowNotes.split('\n').map((l) => `  - ${l}`).join('\n')}` : '',
+      '',
+      '## Pre-Video QA Gate & Credit-Saver Pass',
+      '- [ ] **1. Approve Stills Before Video Credits**: Approve the 4-panel Character Sheet (`00-cast.md`) and empty-set Location still (`01-locations.md`) BEFORE spending video credits.',
+      '- [ ] **2. Lower-Cost Draft / Test Pass**: Run a draft/test pass (e.g., 360p/720p or 1 key establishing clip first when supported) to verify face, outfit, left/right accessories, doors, and lighting axis before generating the full sequence.',
+      '- [ ] **3. Targeted Retry on Drift**: Flag any drift/hallucination immediately and regenerate ONLY the failing still or clip instead of downstream shots.',
       ''
-    ];
+    ].filter((line) => line !== null);
 
     allocs.forEach((alloc, idx) => {
       const sceneTag = String(alloc.sceneIndex).padStart(2, '0');
@@ -566,10 +660,33 @@
           .join(' — ');
         const safeMarginNote = 'Keep eyes, product, and captions inside 9:16 center safe area.';
         const shotCameraSpec = resolveShotCameraInstruction(shotNum - 1);
+        const ref1Character = `${castRef} (${castObj.name || 'Subject'})`;
+        const ref2Prop = String(castObj.refProp || '').trim();
+        const ref3Location = `${locRef} (${sceneLoc.name || 'Location'})`;
+        const refSlotLabelParts = [`reference image 1 (${ref1Character})`];
+        if (ref2Prop) refSlotLabelParts.push(`reference image 2 (${ref2Prop})`);
+        refSlotLabelParts.push(`reference image 3 (${ref3Location})`);
+        const refSlotPromptText = `Use ${refSlotLabelParts.join(', ')}.`;
+        const verbatimAnchorText = String(castObj.verbatimAnchor || '').trim();
+        const sceneStateClause = String(castObj.sceneState || '').trim();
+        const negLockClause = String(castObj.doNotChangeLock || '').trim();
+        const locAxisClause = [sceneLoc.lightAxisLock, sceneLoc.locExclusions].filter((v) => String(v || '').trim()).join(' | ');
+        const promptBody = [
+          refSlotPromptText,
+          verbatimAnchorText ? `Character Lock (Verbatim): ${verbatimAnchorText}` : '',
+          visualBase,
+          sceneStateClause ? `Scene State: ${sceneStateClause}.` : '',
+          locAxisClause ? `Environment Lock: ${locAxisClause}.` : '',
+          negLockClause ? `Negative Lock: ${negLockClause}.` : '',
+          `${styleLockSummary}.`,
+          safeMarginNote
+        ].filter(Boolean).join(' ');
 
         sceneMd.push(`### ${shotId} (${clipName})`);
         sceneMd.push(`- **Cast / Subject**: ${castRef} (${castObj.name || 'Subject'})`);
-        sceneMd.push(`- **Scene / Subject Description**: ${visualBase}`);
+        sceneMd.push(`- **3-Slot Reference Mapping**: ${refSlotPromptText}`);
+        if (verbatimAnchorText) sceneMd.push(`- **Verbatim Anchor String**: ${verbatimAnchorText}`);
+        sceneMd.push(`- **Scene / Subject Description**: ${promptBody}`);
         sceneMd.push(`- **Camera Movement (Separate from Scene)**: ${shotCameraSpec}`);
         sceneMd.push(`- **Audio / Spoken Beat**: ${spokenPlaceholder}`);
         sceneMd.push(`- **Delivery Cue**: [${voiceGenderText}] ${shotDelivery}`);
@@ -578,10 +695,11 @@
         flowPromptBlocks.push(`### ${clipName} (${shotId})`);
         flowPromptBlocks.push(`- **Aspect Ratio**: ${ratioText}`);
         flowPromptBlocks.push(`- **Resolution**: ${resolutionText}`);
-        flowPromptBlocks.push(`- **References**: ${castRef}, ${locRef}`);
+        flowPromptBlocks.push(`- **References (3-Slot Mapping)**: ${refSlotPromptText}`);
+        if (verbatimAnchorText) flowPromptBlocks.push(`- **Verbatim Anchor String**: ${verbatimAnchorText}`);
         flowPromptBlocks.push(`- **Audio Return**: ${clipAudioModeText}`);
         flowPromptBlocks.push(`- **Voice & Delivery**: [${voiceGenderText}] ${shotDelivery}`);
-        flowPromptBlocks.push(`- **Scene / Subject**: ${visualBase} ${styleLockSummary}. ${safeMarginNote}`);
+        flowPromptBlocks.push(`- **Scene / Subject**: ${promptBody}`);
         flowPromptBlocks.push(`- **Camera Instruction (1 move per shot)**: ${shotCameraSpec}`);
         flowPromptBlocks.push('');
 
@@ -612,7 +730,10 @@
           maxClipSec,
           minClipCount,
           clipBreakdown,
-          resolutionText
+          resolutionText,
+          ref1Character,
+          ref2Prop,
+          ref3Location
         ].map(csvCell).join(','));
       }
 
@@ -636,6 +757,8 @@
       `- **Camera Movement Rule**: ${cameraRuleText}`,
       `- **Shot Pacing & Morph Check**: ${shotFramingText || 'Trim clip tails before any morphing or pose drift.'}`,
       cartoonPresetObj && cartoonPresetObj.id !== 'none' ? `- **Cartoon Visual Style Preset**: ${cartoonPresetText}` : null,
+      formulaObj && formulaObj.id !== 'none' ? `- **Reference Video Formula**: ${formulaText}` : null,
+      `- **Pre-Video QA Gate & Credit-Saver Pass**: Approve the 4-panel Character Sheet (\`00-cast.md\`) and empty-set Location still (\`01-locations.md\`) before video credits; run a lower-cost draft/test pass (e.g., 360p/720p or 1 key establishing clip first when supported) to verify face, outfit, left/right accessories, doors, and lighting axis; regenerate ONLY failing stills or clips instead of downstream shots.`,
       `- **Clip Audio Mode**: ${clipAudioModeText}`,
       `- **SFX & Music Balance**: ${sfxBalanceText || 'Keep speech cleanly intelligible over music/SFX.'}`,
       `- **Branding & Music**: ${data.brandingMusicNotes || 'Omit music, watermark, and end card unless supplied.'}`,

@@ -2222,6 +2222,81 @@ html[data-theme="dark"] .btn-signout:focus-visible {
   }
 }
 
+/* Reference video formulas & strict anti-hallucination locks */
+.two-col-formula {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.formula-action-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.btn-small {
+  padding: 6px 11px;
+  font-size: var(--text-sm);
+}
+
+.item-strict-lock {
+  margin-top: 10px;
+}
+
+.strict-lock-section {
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-raised);
+  margin-bottom: 12px;
+}
+
+.strict-lock-section:last-child {
+  margin-bottom: 0;
+}
+
+.strict-lock-heading {
+  margin: 0 0 8px 0;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.strict-lock-helper-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.word-count-badge {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.word-count-badge.is-in-range {
+  color: var(--success);
+  background: var(--success-bg);
+  border-color: var(--success-border);
+}
+
+@media (max-width: 720px) {
+  .two-col-formula {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
