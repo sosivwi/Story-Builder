@@ -200,29 +200,31 @@
     const locationsText = locationsList.length
       ? locationsList
           .map((loc, idx) => {
-            const archParts = [
-              loc.locProportions ? `Proportions/Materials: ${loc.locProportions}` : '',
-              loc.locDoorsWindows ? `Doors/Windows/Fixed: ${loc.locDoorsWindows}` : '',
-              loc.locLandmarks ? `Landmarks: ${loc.locLandmarks}` : ''
-            ].filter(Boolean);
-            const mapParts = [
+            const layoutSummary = [
+              loc.layoutLandmarks,
+              loc.locProportions,
+              loc.locDoorsWindows,
+              loc.locLandmarks,
               loc.mapLeft ? `Left: ${loc.mapLeft}` : '',
               loc.mapCenter ? `Center: ${loc.mapCenter}` : '',
               loc.mapRight ? `Right: ${loc.mapRight}` : '',
-              loc.mapBack ? `Back: ${loc.mapBack}` : ''
-            ].filter(Boolean);
+              loc.mapBack ? `Back: ${loc.mapBack}` : '',
+              loc.mapReverseAngle ? `Reverse angle: ${loc.mapReverseAngle}` : ''
+            ].map((v) => String(v || '').trim()).filter(Boolean).join('; ');
+            const lightingSummary = [loc.lightingTimeNotes, loc.locSceneState, loc.lightAxisLock]
+              .map((v) => String(v || '').trim())
+              .filter(Boolean)
+              .join('; ');
+            const avoidSummary = String(loc.avoidMustNotChange || loc.locExclusions || '').trim();
             const parts = [
               `${idx + 1}. ${formatTextValue(loc.name, 'Unnamed Location')}`,
               loc.environment ? `   Setting: ${loc.environment}` : null,
               loc.lighting ? `   Lighting / Time: ${loc.lighting}` : null,
               loc.paletteProps ? `   Palette & Props: ${loc.paletteProps}` : null,
               loc.continuityNotes ? `   Continuity Lock: ${loc.continuityNotes}` : null,
-              archParts.length ? `   Location Identity (Permanent): ${archParts.join(' | ')}` : null,
-              loc.locSceneState ? `   Scene State (Variable): ${loc.locSceneState}` : null,
-              mapParts.length ? `   Spatial Map: ${mapParts.join(' | ')}` : null,
-              loc.mapReverseAngle ? `   Reverse / Side Angle: ${loc.mapReverseAngle}` : null,
-              loc.lightAxisLock ? `   Lighting & 180-Deg Axis Lock: ${loc.lightAxisLock}` : null,
-              loc.locExclusions ? `   Exclusions (Must NOT Appear): ${loc.locExclusions}` : null
+              layoutSummary ? `   Key Layout & Landmarks: ${layoutSummary}` : null,
+              lightingSummary ? `   Lighting & Time Lock: ${lightingSummary}` : null,
+              avoidSummary ? `   Avoid / Must Not Change: ${avoidSummary}` : null
             ].filter(Boolean);
             return parts.join('\n');
           })

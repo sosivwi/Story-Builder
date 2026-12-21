@@ -119,18 +119,55 @@
       lighting: '',
       paletteProps: '',
       continuityNotes: '',
-      locProportions: '',
-      locDoorsWindows: '',
-      locLandmarks: '',
-      locSceneState: '',
-      mapLeft: '',
-      mapCenter: '',
-      mapRight: '',
-      mapBack: '',
-      mapReverseAngle: '',
-      lightAxisLock: '',
-      locExclusions: ''
+      layoutLandmarks: '',
+      lightingTimeNotes: '',
+      avoidMustNotChange: ''
     };
+  }
+
+  function migrateLegacyLocationLock(rawLoc, cleanLoc) {
+    const src = rawLoc && typeof rawLoc === 'object' ? rawLoc : {};
+    const mergeUnique = (parts) => {
+      const seen = new Set();
+      const out = [];
+      parts.forEach((p) => {
+        const val = String(p || '').trim();
+        if (val && !seen.has(val)) {
+          seen.add(val);
+          out.push(val);
+        }
+      });
+      return out.join('; ');
+    };
+    const leftVal = src.mapLeft || src.left;
+    const centerVal = src.mapCenter || src.center;
+    const rightVal = src.mapRight || src.right;
+    const backVal = src.mapBack || src.back;
+    const revVal = src.mapReverseAngle || src.reverseAngle;
+
+    cleanLoc.layoutLandmarks = mergeUnique([
+      cleanLoc.layoutLandmarks,
+      src.locationIdentity,
+      src.locProportions,
+      src.locDoorsWindows,
+      src.locLandmarks,
+      leftVal ? `Left: ${leftVal}` : '',
+      centerVal ? `Center: ${centerVal}` : '',
+      rightVal ? `Right: ${rightVal}` : '',
+      backVal ? `Back: ${backVal}` : '',
+      revVal ? `Reverse angle: ${revVal}` : ''
+    ]);
+    cleanLoc.lightingTimeNotes = mergeUnique([
+      cleanLoc.lightingTimeNotes,
+      src.locSceneState || src.sceneState,
+      src.lightingDirection,
+      src.lightAxisLock || src.axisLock
+    ]);
+    cleanLoc.avoidMustNotChange = mergeUnique([
+      cleanLoc.avoidMustNotChange,
+      src.locExclusions || src.exclusions
+    ]);
+    return cleanLoc;
   }
 
   function isBlankCast(item) {
@@ -160,17 +197,9 @@
       && !item.lighting
       && !item.paletteProps
       && !item.continuityNotes
-      && !item.locProportions
-      && !item.locDoorsWindows
-      && !item.locLandmarks
-      && !item.locSceneState
-      && !item.mapLeft
-      && !item.mapCenter
-      && !item.mapRight
-      && !item.mapBack
-      && !item.mapReverseAngle
-      && !item.lightAxisLock
-      && !item.locExclusions;
+      && !item.layoutLandmarks
+      && !item.lightingTimeNotes
+      && !item.avoidMustNotChange;
   }
 
   function createDefaultState() {
@@ -631,7 +660,7 @@
       ? rawLocs.map((l) => {
         const clean = { ...createEmptyLocation(), ...pickAllowedKeys(l, allowedLocationKeys) };
         Object.keys(clean).forEach((k) => { clean[k] = String(clean[k] || ''); });
-        return clean;
+        return migrateLegacyLocationLock(l, clean);
       })
       : [createEmptyLocation()];
     merged.channelGuardrails = Array.isArray(safeRaw.channelGuardrails) ? (safeRaw.channelGuardrails.length ? safeRaw.channelGuardrails : ['None / Custom Only']) : (safeRaw.wellnessGuardrails === true ? ['Health & Wellness'] : [...base.channelGuardrails]);
@@ -1520,123 +1549,38 @@
       const locLock = document.createElement('details');
       locLock.className = 'item-advanced item-strict-lock';
       const locLockSummary = document.createElement('summary');
-      locLockSummary.textContent = 'Strict environment lock (anti-hallucination)';
+      locLockSummary.textContent = 'Extra continuity lock (optional)';
       locLock.appendChild(locLockSummary);
 
       const locLockBody = document.createElement('div');
       locLockBody.className = 'advanced-body';
-
-      const locIdSec = document.createElement('div');
-      locIdSec.className = 'strict-lock-section';
-      const locIdHead = document.createElement('p');
-      locIdHead.className = 'strict-lock-heading';
-      locIdHead.textContent = 'Location Identity (Permanent architecture — separate from Scene State)';
-      locIdSec.appendChild(locIdHead);
-      locIdSec.appendChild(makeTextField(
-        'Proportions, architectural materials & colors',
-        loc.locProportions,
-        'e.g. Narrow rectangular workshop, matte plaster walls, weathered oak ceiling beams',
+      locLockBody.appendChild(makeTextField(
+        'Key layout & landmarks (optional)',
+        loc.layoutLandmarks,
+        'e.g. window left wall, table center, door back right',
         (val) => {
-          state.locations[index].locProportions = val;
+          state.locations[index].layoutLandmarks = val;
           handleStateChanged(false, 8);
         }
       ));
-      const locIdGrid = document.createElement('div');
-      locIdGrid.className = 'two-col';
-      locIdGrid.appendChild(makeTextField(
-        'Permanent doors, windows & fixed furniture',
-        loc.locDoorsWindows,
-        'e.g. Tall arched window on left wall, single panelled door on back right, fixed counter center',
+      locLockBody.appendChild(makeTextField(
+        'Lighting & time of day (optional)',
+        loc.lightingTimeNotes,
+        'e.g. afternoon sunlight from left window; warm lamps at dusk',
         (val) => {
-          state.locations[index].locDoorsWindows = val;
+          state.locations[index].lightingTimeNotes = val;
           handleStateChanged(false, 8);
         }
       ));
-      locIdGrid.appendChild(makeTextField(
-        '2-4 unmoving landmarks',
-        loc.locLandmarks,
-        'e.g. Brick archway, brass hanging lamp, tall shelving unit, checkered floor tile border',
+      locLockBody.appendChild(makeTextField(
+        'Avoid / must not change (optional)',
+        loc.avoidMustNotChange,
+        'e.g. no extra doors, moved furniture, crowds, or garbled signs',
         (val) => {
-          state.locations[index].locLandmarks = val;
+          state.locations[index].avoidMustNotChange = val;
           handleStateChanged(false, 8);
         }
       ));
-      locIdSec.appendChild(locIdGrid);
-      locIdSec.appendChild(makeTextField(
-        'Scene state (variable per scene: time, weather, practical lights)',
-        loc.locSceneState,
-        'e.g. Late dusk rain outside window, warm desk lamp switched ON, ceiling pendant OFF',
-        (val) => {
-          state.locations[index].locSceneState = val;
-          handleStateChanged(false, 8);
-        }
-      ));
-      locLockBody.appendChild(locIdSec);
-
-      const mapSec = document.createElement('div');
-      mapSec.className = 'strict-lock-section';
-      const mapHead = document.createElement('p');
-      mapHead.className = 'strict-lock-heading';
-      mapHead.textContent = 'Fixed Spatial Layout Map (Master establishing camera view)';
-      mapSec.appendChild(mapHead);
-      const mapGrid1 = document.createElement('div');
-      mapGrid1.className = 'two-col';
-      mapGrid1.appendChild(makeTextField('Left wall / area', loc.mapLeft, 'e.g. Frosted window + potted plant bench', (val) => {
-        state.locations[index].mapLeft = val;
-        handleStateChanged(false, 8);
-      }));
-      mapGrid1.appendChild(makeTextField('Center', loc.mapCenter, 'e.g. Clear floor walkway + oak table', (val) => {
-        state.locations[index].mapCenter = val;
-        handleStateChanged(false, 8);
-      }));
-      mapSec.appendChild(mapGrid1);
-      const mapGrid2 = document.createElement('div');
-      mapGrid2.className = 'two-col';
-      mapGrid2.appendChild(makeTextField('Right wall / area', loc.mapRight, 'e.g. Built-in bookshelf + bulletin board', (val) => {
-        state.locations[index].mapRight = val;
-        handleStateChanged(false, 8);
-      }));
-      mapGrid2.appendChild(makeTextField('Back / far wall', loc.mapBack, 'e.g. Closed wooden door on right + chalkboard', (val) => {
-        state.locations[index].mapBack = val;
-        handleStateChanged(false, 8);
-      }));
-      mapSec.appendChild(mapGrid2);
-      mapSec.appendChild(makeTextField(
-        'Reverse / side angle note (when camera turns around)',
-        loc.mapReverseAngle,
-        'e.g. Looking toward front entrance reveals coats rack on camera-left and hallway mirror on camera-right',
-        (val) => {
-          state.locations[index].mapReverseAngle = val;
-          handleStateChanged(false, 8);
-        }
-      ));
-      locLockBody.appendChild(mapSec);
-
-      const axisSec = document.createElement('div');
-      axisSec.className = 'strict-lock-section';
-      const axisHead = document.createElement('p');
-      axisHead.className = 'strict-lock-heading';
-      axisHead.textContent = 'Lighting Direction, 180-Degree Axis & Exclusions';
-      axisSec.appendChild(axisHead);
-      axisSec.appendChild(makeTextField(
-        'Lighting direction & 180-degree axis lock',
-        loc.lightAxisLock,
-        'e.g. Daylight from left wall windows casting shadows right; keep camera strictly on front-side of 180-deg line across cuts',
-        (val) => {
-          state.locations[index].lightAxisLock = val;
-          handleStateChanged(false, 8);
-        }
-      ));
-      axisSec.appendChild(makeTextField(
-        'Explicit exclusions ("Must NOT Appear")',
-        loc.locExclusions,
-        'e.g. No extra doors or windows, no moved furniture, no background crowds or vehicles, no garbled signage/text',
-        (val) => {
-          state.locations[index].locExclusions = val;
-          handleStateChanged(false, 8);
-        }
-      ));
-      locLockBody.appendChild(axisSec);
 
       locLock.appendChild(locLockBody);
       block.appendChild(locLock);

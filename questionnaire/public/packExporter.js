@@ -535,23 +535,27 @@
       if (l.paletteProps) locLines.push(`- **Palette & Props**: ${l.paletteProps}`);
       if (l.continuityNotes) locLines.push(`- **Continuity Lock**: ${l.continuityNotes}`);
 
-      const locIdSpecs = [
-        l.locProportions ? `Proportions/Materials: ${l.locProportions}` : '',
-        l.locDoorsWindows ? `Doors/Windows/Fixed: ${l.locDoorsWindows}` : '',
-        l.locLandmarks ? `Unmoving Landmarks: ${l.locLandmarks}` : ''
-      ].filter(Boolean);
-      if (locIdSpecs.length) locLines.push(`- **Location Identity (Permanent Architecture)**: ${locIdSpecs.join(' | ')}`);
-      if (l.locSceneState) locLines.push(`- **Scene State (Variable per scene)**: ${l.locSceneState}`);
-      const spatialSpecs = [
+      const layoutText = [
+        l.layoutLandmarks,
+        l.locProportions,
+        l.locDoorsWindows,
+        l.locLandmarks,
         l.mapLeft ? `Left: ${l.mapLeft}` : '',
         l.mapCenter ? `Center: ${l.mapCenter}` : '',
         l.mapRight ? `Right: ${l.mapRight}` : '',
-        l.mapBack ? `Back: ${l.mapBack}` : ''
-      ].filter(Boolean);
-      if (spatialSpecs.length) locLines.push(`- **Fixed Spatial Layout Map**: ${spatialSpecs.join(' | ')}`);
-      if (l.mapReverseAngle) locLines.push(`- **Reverse / Side Angle Note**: ${l.mapReverseAngle}`);
-      if (l.lightAxisLock) locLines.push(`- **Lighting Direction & 180-Degree Axis Lock**: ${l.lightAxisLock}`);
-      if (l.locExclusions) locLines.push(`- **Explicit Exclusions ("Must NOT Appear")**: ${l.locExclusions}`);
+        l.mapBack ? `Back: ${l.mapBack}` : '',
+        l.mapReverseAngle ? `Reverse angle: ${l.mapReverseAngle}` : ''
+      ].map((v) => String(v || '').trim()).filter(Boolean).join('; ');
+      const lightingLockText = [l.lightingTimeNotes, l.locSceneState, l.lightAxisLock]
+        .map((v) => String(v || '').trim())
+        .filter(Boolean)
+        .join('; ');
+      const avoidText = String(l.avoidMustNotChange || l.locExclusions || '').trim();
+
+      if (layoutText) locLines.push(`- **Key Layout & Landmarks**: ${layoutText}`);
+      if (lightingLockText) locLines.push(`- **Lighting & Time Lock**: ${lightingLockText}`);
+      if (avoidText) locLines.push(`- **Avoid / Must Not Change**: ${avoidText}`);
+      locLines.push('- **180-Degree Axis & Doorway/Lighting Rule (Auto)**: Keep the camera on one consistent side of the 180-degree action line across cuts so doorways, windows, and primary light/shadow direction never flip mid-scene.');
 
       const emptySetPrompt = genLib && typeof genLib.buildEmptySetLocationPrompt === 'function'
         ? genLib.buildEmptySetLocationPrompt(l, visualStyleContext)
@@ -564,7 +568,7 @@
       locLines.push('```');
       locLines.push('');
       locLines.push(`### ${id} — Wide-Before-Tight Approval Checklist`);
-      locLines.push('- [ ] **Empty-Set Approved First**: Confirm this wide establishing still shows zero people/crowds and accurate Left/Center/Right/Back geometry before generating mediums or close-ups.');
+      locLines.push('- [ ] **Empty-Set Approved First**: Confirm this wide establishing still shows zero people/crowds and accurate layout/landmarks before generating mediums or close-ups.');
       locLines.push('- [ ] **Lighting & 180-Degree Axis Locked**: Primary light side and shadow direction remain consistent across all cuts (do not flip doors or windows mid-scene).');
       locLines.push('- [ ] **Exclusions Verified**: No extra doors/windows, no moved fixed structures, and no garbled signage/text.');
       locLines.push('');
@@ -670,7 +674,13 @@
         const verbatimAnchorText = String(castObj.verbatimAnchor || '').trim();
         const sceneStateClause = String(castObj.sceneState || '').trim();
         const negLockClause = String(castObj.doNotChangeLock || '').trim();
-        const locAxisClause = [sceneLoc.lightAxisLock, sceneLoc.locExclusions].filter((v) => String(v || '').trim()).join(' | ');
+        const locAxisClause = [
+          sceneLoc.layoutLandmarks,
+          sceneLoc.lightingTimeNotes,
+          sceneLoc.avoidMustNotChange,
+          sceneLoc.lightAxisLock,
+          sceneLoc.locExclusions
+        ].filter((v) => String(v || '').trim()).join(' | ');
         const promptBody = [
           refSlotPromptText,
           verbatimAnchorText ? `Character Lock (Verbatim): ${verbatimAnchorText}` : '',

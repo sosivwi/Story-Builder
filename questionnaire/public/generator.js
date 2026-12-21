@@ -321,32 +321,33 @@
     const l = locItem && typeof locItem === 'object' ? locItem : {};
     const locName = stripHexCodes(l.name || '') || 'Main Location';
     const styleDesc = stripHexCodes(visualStyleContext) || 'the active project visual style';
-    const archParts = [
-      l.environment ? stripHexCodes(l.environment) : '',
-      l.locProportions ? `proportions/materials: ${stripHexCodes(l.locProportions)}` : '',
-      l.locDoorsWindows ? `doors/windows/fixed structures: ${stripHexCodes(l.locDoorsWindows)}` : '',
-      l.locLandmarks ? `unmoving landmarks: ${stripHexCodes(l.locLandmarks)}` : '',
-      l.paletteProps ? `palette/fixed props: ${stripHexCodes(l.paletteProps)}` : ''
-    ].filter(Boolean);
-    const spatialParts = [
-      l.mapLeft ? `Left: ${stripHexCodes(l.mapLeft)}` : '',
-      l.mapCenter ? `Center: ${stripHexCodes(l.mapCenter)}` : '',
-      l.mapRight ? `Right: ${stripHexCodes(l.mapRight)}` : '',
-      l.mapBack ? `Back/far wall: ${stripHexCodes(l.mapBack)}` : ''
-    ].filter(Boolean);
-    const lightingParts = [
-      l.lighting ? stripHexCodes(l.lighting) : '',
-      l.locSceneState ? `scene state: ${stripHexCodes(l.locSceneState)}` : '',
-      l.lightAxisLock ? `light/axis lock: ${stripHexCodes(l.lightAxisLock)}` : ''
-    ].filter(Boolean);
-    const exclusions = stripHexCodes(l.locExclusions || '')
-      || 'zero people, zero background crowds or random vehicles, no extra doors or windows, no moved furniture, no garbled signage or baked-in text';
+    const layoutText = [
+      l.layoutLandmarks,
+      l.locProportions,
+      l.locDoorsWindows,
+      l.locLandmarks,
+      l.mapLeft ? `Left: ${l.mapLeft}` : '',
+      l.mapCenter ? `Center: ${l.mapCenter}` : '',
+      l.mapRight ? `Right: ${l.mapRight}` : '',
+      l.mapBack ? `Back: ${l.mapBack}` : '',
+      l.mapReverseAngle ? `Reverse angle: ${l.mapReverseAngle}` : ''
+    ].map(stripHexCodes).filter(Boolean).join('; ');
+    const lightingText = [
+      l.lighting,
+      l.lightingTimeNotes,
+      l.locSceneState,
+      l.lightAxisLock
+    ].map(stripHexCodes).filter(Boolean).join('; ');
+    const exclusions = stripHexCodes(l.avoidMustNotChange || l.locExclusions || '')
+      || 'no extra doors or windows, no moved furniture, no random crowds or vehicles, no garbled signage or baked-in text';
 
     return [
       `Empty-set wide establishing still frame (zero people, completely uninhabited set) of "${locName}", rendered in ${styleDesc}.`,
-      archParts.length ? `Permanent architecture: ${archParts.join('; ')}.` : 'Lock permanent room proportions, walls, doorways, and fixed structures.',
-      spatialParts.length ? `Fixed spatial map anchored to master camera: ${spatialParts.join(' | ')}.` : '',
-      lightingParts.length ? `Lighting & shadow direction: ${lightingParts.join('; ')}.` : '',
+      l.environment ? `Setting: ${stripHexCodes(l.environment)}.` : '',
+      layoutText ? `Key layout & landmarks: ${layoutText}.` : 'Lock permanent room proportions, walls, doorways, and fixed structures.',
+      l.paletteProps ? `Palette & fixed props: ${stripHexCodes(l.paletteProps)}.` : '',
+      lightingText ? `Lighting & time of day: ${lightingText}.` : '',
+      '180-degree axis rule: establish clean primary doorway/light direction so camera angles stay consistent without flipping doors or shadows mid-scene.',
       `Strict exclusions (must NOT appear): ${exclusions}. Zero characters or bystanders anywhere in frame.`
     ].filter(Boolean).join(' ');
   }
