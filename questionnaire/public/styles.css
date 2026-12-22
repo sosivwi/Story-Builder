@@ -2065,10 +2065,53 @@ html[data-theme="dark"] .btn-signout:focus-visible {
   margin-bottom: 10px;
 }
 
-.camera-search-input {
-  flex: 1 1 210px;
-  max-width: 280px;
+#cameraSearchInput.camera-search-input {
+  width: 100%;
+  flex: 1 1 260px;
+  max-width: 400px;
   min-width: 0;
+  box-sizing: border-box;
+  padding: 0.6rem 0.9rem 0.6rem 2.25rem;
+  font-family: inherit;
+  font-size: var(--text-sm);
+  line-height: 1.4;
+  color: var(--text);
+  background-color: var(--surface-raised);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='15' height='15' viewBox='0 0 24 24' fill='none' stroke='%234f5c73' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3Cpath d='m21 21-4.3-4.3'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: 0.75rem center;
+  background-size: 15px 15px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  color-scheme: inherit;
+  transition: border-color 150ms ease-out, background-color 150ms ease-out, box-shadow 150ms ease-out;
+}
+
+#cameraSearchInput.camera-search-input::placeholder {
+  color: var(--text-muted);
+  opacity: 1;
+}
+
+#cameraSearchInput.camera-search-input:hover {
+  border-color: var(--border-hover);
+}
+
+#cameraSearchInput.camera-search-input:focus,
+#cameraSearchInput.camera-search-input:focus-visible {
+  outline: none;
+  background-color: var(--surface);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--focus-ring);
+}
+
+html[data-theme="dark"] #cameraSearchInput.camera-search-input {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='15' height='15' viewBox='0 0 24 24' fill='none' stroke='%239aa8c4' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3Cpath d='m21 21-4.3-4.3'/%3E%3C/svg%3E");
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #cameraSearchInput.camera-search-input {
+    transition: none;
+  }
 }
 
 .camera-preset-grid {
@@ -2154,7 +2197,8 @@ html[data-theme="dark"] .btn-signout:focus-visible {
 }
 
 @media (max-width: 640px) {
-  .camera-search-input {
+  #cameraSearchInput.camera-search-input {
+    flex: 1 1 100%;
     max-width: 100%;
   }
 
