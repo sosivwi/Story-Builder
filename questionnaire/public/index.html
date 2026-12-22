@@ -204,6 +204,18 @@
         </div>
       </div>
 
+      <div class="compatibility-strip" id="compatibilityStrip" role="region" aria-label="Compatible AI video and coding tools">
+        <span class="compatibility-label">Compatible with:</span>
+        <ul class="compatibility-pills">
+          <li class="compatibility-pill">Google Flow &amp; Antigravity</li>
+          <li class="compatibility-pill">ChatGPT</li>
+          <li class="compatibility-pill">Claude &amp; Claude Code</li>
+          <li class="compatibility-pill">Codex</li>
+          <li class="compatibility-pill">Higgsfield</li>
+          <li class="compatibility-pill">Runway / Kling / Seedance &amp; more</li>
+        </ul>
+      </div>
+
       <form id="questionnaireForm" novalidate>
         <!-- Step 1 -->
         <article class="step-panel" data-step="1">
@@ -1420,14 +1432,73 @@
           </div>
 
           <details class="optional-guide" id="antigravityGuideBox">
-            <summary>Use with Antigravity / Google Flow (Optional)</summary>
+            <summary>Use with your AI tool (Optional)</summary>
             <div class="optional-guide-body">
-              <p>
-                Everything you export above (PDF, Pack <code>.zip</code>, and JSON) is complete and usable on its own with any camera, phone, or video editor.
-              </p>
-              <p>
-                <strong>Optional local automation:</strong> If you use Antigravity and Google Flow locally, drop the downloaded PDF or extracted pack folder into your Story Builder workspace to automate references, clip generation, and video assembly.
-              </p>
+              <div class="tool-tabs" id="aiToolTabs" role="tablist" aria-label="AI tool handoff instructions">
+                <button type="button" class="tool-tab-btn is-active" role="tab" aria-selected="true" aria-controls="toolPanelAntigravity" id="toolTabAntigravity" data-tool-tab="antigravity">Antigravity / Google Flow</button>
+                <button type="button" class="tool-tab-btn" role="tab" aria-selected="false" aria-controls="toolPanelChatgpt" id="toolTabChatgpt" data-tool-tab="chatgpt">ChatGPT</button>
+                <button type="button" class="tool-tab-btn" role="tab" aria-selected="false" aria-controls="toolPanelClaude" id="toolTabClaude" data-tool-tab="claude">Claude / Claude Code</button>
+                <button type="button" class="tool-tab-btn" role="tab" aria-selected="false" aria-controls="toolPanelCodex" id="toolTabCodex" data-tool-tab="codex">Codex</button>
+                <button type="button" class="tool-tab-btn" role="tab" aria-selected="false" aria-controls="toolPanelHiggsfield" id="toolTabHiggsfield" data-tool-tab="higgsfield">Higgsfield &amp; Other Tools</button>
+              </div>
+
+              <div class="tool-tab-panel" id="toolPanelAntigravity" role="tabpanel" aria-labelledby="toolTabAntigravity" data-tool-panel="antigravity">
+                <p>
+                  Everything you export above (PDF, Pack <code>.zip</code>, and JSON) is complete and usable on its own with any camera, phone, or video editor.
+                </p>
+                <p>
+                  <strong>Optional local automation:</strong> If you use Antigravity and Google Flow locally, drop the downloaded PDF or extracted pack folder into your Story Builder workspace to automate references, clip generation, and video assembly.
+                </p>
+                <div class="tool-prompt-box">
+                  <pre class="tool-prompt-text" id="promptTextAntigravity">Use the Story Builder production pack in this folder (README.md, 00-cast.md, 01-locations.md, 02-scene-*.md, 03-flow-agent.md, shots.csv, and 04-antigravity.md) to generate the approved character/location references, full-duration scenes, and final assembled exports.</pre>
+                  <button type="button" class="btn-secondary btn-small tool-copy-btn" data-copy-target="promptTextAntigravity">Copy prompt</button>
+                </div>
+              </div>
+
+              <div class="tool-tab-panel" id="toolPanelChatgpt" role="tabpanel" aria-labelledby="toolTabChatgpt" data-tool-panel="chatgpt" hidden>
+                <ul class="tool-steps-list">
+                  <li>1. Unzip the downloaded <code>.zip</code> pack (or attach the PDF).</li>
+                  <li>2. Upload the <code>.md</code> / <code>shots.csv</code> files into ChatGPT and paste the prompt below.</li>
+                </ul>
+                <div class="tool-prompt-box">
+                  <pre class="tool-prompt-text" id="promptTextChatgpt">Read the attached Story Builder production pack (README.md, 00-cast.md, 01-locations.md, 02-scene-*.md, and shots.csv). Follow the locked character details, 4-panel neutral-gray turnaround sheet prompt, empty-set location prompt, camera moves, and scene beats strictly. Help me review the script, refine shot prompts for my chosen image/video tool, or trigger generations if I have a video tool connected — pause and confirm before any paid generation.</pre>
+                  <button type="button" class="btn-secondary btn-small tool-copy-btn" data-copy-target="promptTextChatgpt">Copy prompt</button>
+                </div>
+              </div>
+
+              <div class="tool-tab-panel" id="toolPanelClaude" role="tabpanel" aria-labelledby="toolTabClaude" data-tool-panel="claude" hidden>
+                <ul class="tool-steps-list">
+                  <li>1. Unzip the pack into a folder.</li>
+                  <li>2. In Claude, upload the files — or in Claude Code, open the unzipped folder directly — and paste the prompt below.</li>
+                </ul>
+                <div class="tool-prompt-box">
+                  <pre class="tool-prompt-text" id="promptTextClaude">Read the Story Builder production pack in this folder (README.md, 00-cast.md, 01-locations.md, 02-scene-*.md, and shots.csv). Keep all locked character anchors, 4-panel gray turnaround prompts, empty-set location prompts, camera moves, and shot timing intact. Help me adapt the prompts for my chosen generator (or trigger connected tools) and guide local assembly — pause before spending paid credits.</pre>
+                  <button type="button" class="btn-secondary btn-small tool-copy-btn" data-copy-target="promptTextClaude">Copy prompt</button>
+                </div>
+              </div>
+
+              <div class="tool-tab-panel" id="toolPanelCodex" role="tabpanel" aria-labelledby="toolTabCodex" data-tool-panel="codex" hidden>
+                <ul class="tool-steps-list">
+                  <li>1. Unzip the pack into a local project folder.</li>
+                  <li>2. Point Codex at that unzipped folder and paste the prompt below.</li>
+                </ul>
+                <div class="tool-prompt-box">
+                  <pre class="tool-prompt-text" id="promptTextCodex">Inspect the unzipped Story Builder pack (README.md, 00-cast.md, 01-locations.md, 02-scene-*.md, and shots.csv). Respect every locked character description, 4-panel gray sheet spec, empty-set location spec, reference order (ref_1_character, ref_2_prop, ref_3_location), and camera move. Prepare or run adapted prompts and local editing scripts safely — pause before any step that spends paid credits.</pre>
+                  <button type="button" class="btn-secondary btn-small tool-copy-btn" data-copy-target="promptTextCodex">Copy prompt</button>
+                </div>
+              </div>
+
+              <div class="tool-tab-panel" id="toolPanelHiggsfield" role="tabpanel" aria-labelledby="toolTabHiggsfield" data-tool-panel="higgsfield" hidden>
+                <ul class="tool-steps-list">
+                  <li>1. Unzip the pack.</li>
+                  <li>2. Generate and approve the 4-panel gray character sheet (<code>00-cast.md</code>) and empty-set location still (<code>01-locations.md</code>) first in Higgsfield, Kling, Seedance, Runway, or Sora.</li>
+                  <li>3. Paste each shot prompt from <code>02-scene-*.md</code> / <code>shots.csv</code> with your approved references attached in <code>Ref 1 → 2 → 3</code> order (or hand the folder to ChatGPT, Claude, or Codex if you connect them).</li>
+                </ul>
+                <div class="tool-prompt-box">
+                  <pre class="tool-prompt-text" id="promptTextHiggsfield">Adapt this Story Builder pack's locked character anchor, 4-panel turnaround prompt, empty-set location prompt, camera moves, and shot prompts for [Higgsfield / Kling / Seedance / Runway]. Keep one camera move per shot, preserve left/right accessories and lighting direction, and output clean copy-paste prompts ready for each clip.</pre>
+                  <button type="button" class="btn-secondary btn-small tool-copy-btn" data-copy-target="promptTextHiggsfield">Copy prompt</button>
+                </div>
+              </div>
             </div>
           </details>
 

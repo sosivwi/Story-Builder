@@ -95,21 +95,51 @@
       appearance: '',
       wardrobe: '',
       voice: '',
-      identityAge: '',
-      identityBuild: '',
-      identityFace: '',
-      identitySurface: '',
-      identityHairHeadwear: '',
-      identityMarkers: '',
-      wardrobeLayers: '',
-      wardrobeFootwear: '',
-      wardrobeAsymmetry: '',
-      sceneState: '',
-      refProp: '',
-      verbatimAnchor: '',
-      doNotChangeLock: '',
-      antiBleedRules: ''
+      fixedLookMarkers: '',
+      outfitLeftRight: '',
+      avoidCastDrift: ''
     };
+  }
+
+  function migrateLegacyCastLock(rawCast, cleanCast) {
+    const src = rawCast && typeof rawCast === 'object' ? rawCast : {};
+    const mergeUnique = (parts) => {
+      const seen = new Set();
+      const out = [];
+      parts.forEach((p) => {
+        const val = String(p || '').trim();
+        if (val && !seen.has(val)) {
+          seen.add(val);
+          out.push(val);
+        }
+      });
+      return out.join('; ');
+    };
+
+    cleanCast.fixedLookMarkers = mergeUnique([
+      cleanCast.fixedLookMarkers,
+      src.identityAge,
+      src.identityBuild,
+      src.identityFace,
+      src.identitySurface,
+      src.identityHairHeadwear,
+      src.identityMarkers,
+      src.verbatimAnchor
+    ]);
+    cleanCast.outfitLeftRight = mergeUnique([
+      cleanCast.outfitLeftRight,
+      src.wardrobeLayers,
+      src.wardrobeFootwear,
+      src.wardrobeAsymmetry,
+      src.sceneState ? `Scene state: ${src.sceneState}` : '',
+      src.refProp ? `Hero prop: ${src.refProp}` : ''
+    ]);
+    cleanCast.avoidCastDrift = mergeUnique([
+      cleanCast.avoidCastDrift,
+      src.doNotChangeLock || src.doNotChange || src.negativeLock,
+      src.antiBleedRules || src.antiBleed
+    ]);
+    return cleanCast;
   }
 
   function createEmptyLocation(name = '') {
@@ -175,20 +205,9 @@
       && !item.appearance
       && !item.wardrobe
       && !item.voice
-      && !item.identityAge
-      && !item.identityBuild
-      && !item.identityFace
-      && !item.identitySurface
-      && !item.identityHairHeadwear
-      && !item.identityMarkers
-      && !item.wardrobeLayers
-      && !item.wardrobeFootwear
-      && !item.wardrobeAsymmetry
-      && !item.sceneState
-      && !item.refProp
-      && !item.verbatimAnchor
-      && !item.doNotChangeLock
-      && !item.antiBleedRules;
+      && !item.fixedLookMarkers
+      && !item.outfitLeftRight
+      && !item.avoidCastDrift;
   }
 
   function isBlankLocation(item) {
@@ -652,7 +671,7 @@
       ? rawCast.map((c) => {
         const clean = { ...createEmptyCast(), ...pickAllowedKeys(c, allowedCastKeys) };
         Object.keys(clean).forEach((k) => { clean[k] = String(clean[k] || ''); });
-        return clean;
+        return migrateLegacyCastLock(c, clean);
       })
       : [createEmptyCast()];
     const rawLocs = Array.isArray(safeRaw.locations) ? safeRaw.locations.filter((l) => l && typeof l === 'object' && !Array.isArray(l)) : [];
@@ -1307,172 +1326,40 @@
       const strictLock = document.createElement('details');
       strictLock.className = 'item-advanced item-strict-lock';
       const strictSummary = document.createElement('summary');
-      strictSummary.textContent = 'Strict lock details (anti-hallucination)';
+      strictSummary.textContent = 'Extra character lock (optional)';
       strictLock.appendChild(strictSummary);
 
       const strictBody = document.createElement('div');
       strictBody.className = 'advanced-body';
-
-      const idSec = document.createElement('div');
-      idSec.className = 'strict-lock-section';
-      const idHead = document.createElement('p');
-      idHead.className = 'strict-lock-heading';
-      idHead.textContent = 'Immutable Identity (Locked across every shot)';
-      idSec.appendChild(idHead);
-      const idGrid1 = document.createElement('div');
-      idGrid1.className = 'two-col';
-      idGrid1.appendChild(makeTextField('Age bracket', item.identityAge, 'e.g. Early 30s or Late 50s', (val) => {
-        state.cast[index].identityAge = val;
-        handleStateChanged(false, 7);
-      }));
-      idGrid1.appendChild(makeTextField('Build / height proportions', item.identityBuild, 'e.g. Average medium height, squared shoulders', (val) => {
-        state.cast[index].identityBuild = val;
-        handleStateChanged(false, 7);
-      }));
-      idSec.appendChild(idGrid1);
-      const idGrid2 = document.createElement('div');
-      idGrid2.className = 'two-col';
-      idGrid2.appendChild(makeTextField('Face / head shape & eyes', item.identityFace, 'e.g. Oval face, wide dark brown almond eyes', (val) => {
-        state.cast[index].identityFace = val;
-        handleStateChanged(false, 7);
-      }));
-      idGrid2.appendChild(makeTextField('Surface / skin tone', item.identitySurface, 'e.g. Warm olive tone or matte painted cel', (val) => {
-        state.cast[index].identitySurface = val;
-        handleStateChanged(false, 7);
-      }));
-      idSec.appendChild(idGrid2);
-      const idGrid3 = document.createElement('div');
-      idGrid3.className = 'two-col';
-      idGrid3.appendChild(makeTextField('Hair or headwear (style/length/color)', item.identityHairHeadwear, 'e.g. Chin-length wavy jet-black hair or knit beanie', (val) => {
-        state.cast[index].identityHairHeadwear = val;
-        handleStateChanged(false, 7);
-      }));
-      idGrid3.appendChild(makeTextField('Permanent markers (concrete nouns only)', item.identityMarkers, 'e.g. Thin round brass eyeglasses, small brow scar', (val) => {
-        state.cast[index].identityMarkers = val;
-        handleStateChanged(false, 7);
-      }));
-      idSec.appendChild(idGrid3);
-      strictBody.appendChild(idSec);
-
-      const wardSec = document.createElement('div');
-      wardSec.className = 'strict-lock-section';
-      const wardHead = document.createElement('p');
-      wardHead.className = 'strict-lock-heading';
-      wardHead.textContent = 'Exact Wardrobe Inventory + Left/Right Asymmetry Lock';
-      wardSec.appendChild(wardHead);
-      wardSec.appendChild(makeTextAreaField(
-        'Layer-by-layer garments, materials & exact colors (optional hex notes)',
-        item.wardrobeLayers,
-        'e.g. Heavy ribbed slate-blue sweater (#3A5FCD), matte charcoal wool trousers (#2B2F36). Hex codes stay in markdown notes only.',
-        2,
+      strictBody.appendChild(makeTextField(
+        'Fixed look & markers (optional)',
+        item.fixedLookMarkers,
+        'e.g. early 50s, medium build, short hair, glasses, subtle scar on chin',
         (val) => {
-          state.cast[index].wardrobeLayers = val;
+          state.cast[index].fixedLookMarkers = val;
           checkCastGuardrails();
           handleStateChanged(false, 7);
         }
       ));
-      const wardGrid = document.createElement('div');
-      wardGrid.className = 'two-col';
-      wardGrid.appendChild(makeTextField('Footwear (if any)', item.wardrobeFootwear, 'e.g. Scuffed tan leather boots or none visible', (val) => {
-        state.cast[index].wardrobeFootwear = val;
-        handleStateChanged(false, 7);
-      }));
-      wardGrid.appendChild(makeTextField('Left / right asymmetry lock', item.wardrobeAsymmetry, 'e.g. Silver watch on left wrist, canvas satchel on right shoulder', (val) => {
-        state.cast[index].wardrobeAsymmetry = val;
-        handleStateChanged(false, 7);
-      }));
-      wardSec.appendChild(wardGrid);
-      strictBody.appendChild(wardSec);
-
-      const stateSec = document.createElement('div');
-      stateSec.className = 'strict-lock-section';
-      const stateHead = document.createElement('p');
-      stateHead.className = 'strict-lock-heading';
-      stateHead.textContent = 'Scene State & Hero Prop Slot (Variable per shot)';
-      stateSec.appendChild(stateHead);
-      const stateGrid = document.createElement('div');
-      stateGrid.className = 'two-col';
-      stateGrid.appendChild(makeTextField('Scene state (expression, posture, dust, held prop)', item.sceneState, 'e.g. Slightly startled expression, damp jacket shoulders, holding mug', (val) => {
-        state.cast[index].sceneState = val;
-        handleStateChanged(false, 7);
-      }));
-      stateGrid.appendChild(makeTextField('Hero prop / object reference (optional Ref 2 slot)', item.refProp, 'e.g. Brass pocket watch or glass serum bottle', (val) => {
-        state.cast[index].refProp = val;
-        handleStateChanged(false, 7);
-      }));
-      stateSec.appendChild(stateGrid);
-      strictBody.appendChild(stateSec);
-
-      const anchorSec = document.createElement('div');
-      anchorSec.className = 'strict-lock-section';
-      const anchorHead = document.createElement('p');
-      anchorHead.className = 'strict-lock-heading';
-      anchorHead.textContent = 'Verbatim Anchor String & Negative Lock';
-      anchorSec.appendChild(anchorHead);
-      const anchorField = makeTextAreaField(
-        'Verbatim Anchor String (25-45 words — pasted word-for-word in prompts)',
-        item.verbatimAnchor,
-        'Click "Build from lock fields" or write a fixed 25-45 word summary locking Identity + Wardrobe.',
-        3,
+      strictBody.appendChild(makeTextField(
+        'Outfit & left/right details (optional)',
+        item.outfitLeftRight,
+        'e.g. navy crew-neck, dark trousers, black sneakers, watch on left wrist',
         (val) => {
-          state.cast[index].verbatimAnchor = val;
-          updateAnchorCount();
-          handleStateChanged(false, 7);
-        }
-      );
-      const anchorTa = anchorField.querySelector('textarea');
-      const helperRow = document.createElement('div');
-      helperRow.className = 'strict-lock-helper-row';
-      const buildAnchorBtn = document.createElement('button');
-      buildAnchorBtn.type = 'button';
-      buildAnchorBtn.className = 'btn-secondary btn-small';
-      buildAnchorBtn.textContent = 'Build from lock fields';
-      const wordBadge = document.createElement('span');
-      wordBadge.className = 'word-count-badge';
-      function updateAnchorCount() {
-        const txt = String(state.cast[index] ? state.cast[index].verbatimAnchor : '').trim();
-        const count = txt ? txt.split(/\s+/).length : 0;
-        wordBadge.textContent = `${count} words (target 25-45)`;
-        wordBadge.classList.toggle('is-in-range', count >= 25 && count <= 45);
-      }
-      updateAnchorCount();
-      buildAnchorBtn.addEventListener('click', () => {
-        if (!gen || typeof gen.buildVerbatimAnchor !== 'function') return;
-        const built = gen.buildVerbatimAnchor(state.cast[index]);
-        if (!built) {
-          showBanner('info', 'Fill any identity or wardrobe fields above first to build the Verbatim Anchor String.');
-          return;
-        }
-        state.cast[index].verbatimAnchor = built;
-        if (anchorTa) anchorTa.value = built;
-        updateAnchorCount();
-        handleStateChanged(false, 7);
-      });
-      helperRow.appendChild(buildAnchorBtn);
-      helperRow.appendChild(wordBadge);
-      anchorField.appendChild(helperRow);
-      anchorSec.appendChild(anchorField);
-
-      anchorSec.appendChild(makeTextField(
-        'Explicit Do-Not-Change / Negative Lock',
-        item.doNotChangeLock,
-        'e.g. No hair/headwear drift, no outfit or color swap, no added accessories or props, no age or proportion shift.',
-        (val) => {
-          state.cast[index].doNotChangeLock = val;
+          state.cast[index].outfitLeftRight = val;
+          checkCastGuardrails();
           handleStateChanged(false, 7);
         }
       ));
-      anchorSec.appendChild(makeTextAreaField(
-        'Multi-character anti-bleed rules (when 2+ subjects share a frame)',
-        item.antiBleedRules,
-        'e.g. Contrasting wardrobe colors/materials; assign left vs. right screen side and gaze direction; prefer over-the-shoulder singles over wide two-shots during dialogue.',
-        2,
+      strictBody.appendChild(makeTextField(
+        'Avoid / must not change (optional)',
+        item.avoidCastDrift,
+        'e.g. no hair drift, outfit/color swap, extra accessories, or age shift',
         (val) => {
-          state.cast[index].antiBleedRules = val;
+          state.cast[index].avoidCastDrift = val;
           handleStateChanged(false, 7);
         }
       ));
-      strictBody.appendChild(anchorSec);
 
       strictLock.appendChild(strictBody);
       block.appendChild(strictLock);
@@ -1630,7 +1517,7 @@
       return;
     }
     const combined = state.cast
-      .map((c) => `${c.name} ${c.appearance} ${c.wardrobe} ${c.voice}`)
+      .map((c) => `${c.name} ${c.appearance} ${c.wardrobe} ${c.voice} ${c.fixedLookMarkers || ''} ${c.outfitLeftRight || ''}`)
       .join(' ')
       .toLowerCase();
     const flagged = /\b(dr\.?|doctor|physician|clinician|md|nurse|therapist|lab coat|stethoscope)\b/.test(combined);
@@ -1861,7 +1748,7 @@
           ['Cartoon visual style preset', (gen && gen.CARTOON_STYLE_PRESETS && gen.CARTOON_STYLE_PRESETS[state.cartoonStylePreset]) ? gen.CARTOON_STYLE_PRESETS[state.cartoonStylePreset].label : 'None / Standard'],
           ['Reference video formula', (gen && gen.REFERENCE_VIDEO_FORMULAS && gen.REFERENCE_VIDEO_FORMULAS[state.referenceVideoFormula]) ? gen.REFERENCE_VIDEO_FORMULAS[state.referenceVideoFormula].label : 'None / Custom'],
           ['Custom channel rules', state.customRules || '(None)'],
-          ['Cast & subjects', state.cast.map((c, i) => `${i + 1}. ${c.name || 'Unnamed'} - ${c.verbatimAnchor || c.appearance || 'No details'}`).join('\n')],
+          ['Cast & subjects', state.cast.map((c, i) => `${i + 1}. ${c.name || 'Unnamed'} - ${[c.appearance, c.fixedLookMarkers, c.outfitLeftRight].filter(Boolean).join('; ') || 'No details'}`).join('\n')],
           ['Locations', state.locations.map((l, i) => `${i + 1}. ${l.name || 'Unnamed'} - ${l.environment || 'No details'}`).join('\n')]
         ]
       }
@@ -4168,10 +4055,73 @@
   }
   updateCloudAuthUi();
 
+  function initToolHandoffTabs() {
+    const guideBox = document.getElementById('antigravityGuideBox');
+    if (!guideBox) return;
+    const tabBtns = Array.from(guideBox.querySelectorAll('.tool-tab-btn'));
+    const tabPanels = Array.from(guideBox.querySelectorAll('.tool-tab-panel'));
+    tabBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const target = btn.dataset.toolTab;
+        tabBtns.forEach((b) => {
+          const active = b.dataset.toolTab === target;
+          b.classList.toggle('is-active', active);
+          b.setAttribute('aria-selected', active ? 'true' : 'false');
+        });
+        tabPanels.forEach((panel) => {
+          panel.hidden = panel.dataset.toolPanel !== target;
+        });
+      });
+    });
+
+    guideBox.querySelectorAll('.tool-copy-btn').forEach((copyBtn) => {
+      copyBtn.addEventListener('click', async () => {
+        const targetId = copyBtn.dataset.copyTarget;
+        const promptEl = targetId ? document.getElementById(targetId) : null;
+        const text = promptEl ? String(promptEl.textContent || '').trim() : '';
+        if (!text) return;
+        let copied = false;
+        if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          try {
+            await navigator.clipboard.writeText(text);
+            copied = true;
+          } catch (_) {
+            copied = false;
+          }
+        }
+        if (!copied) {
+          try {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.setAttribute('readonly', '');
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            copied = document.execCommand('copy');
+            document.body.removeChild(ta);
+          } catch (_) {
+            copied = false;
+          }
+        }
+        const origLabel = copyBtn.dataset.origLabel || copyBtn.textContent;
+        copyBtn.dataset.origLabel = origLabel;
+        copyBtn.textContent = copied ? 'Copied!' : 'Copy failed';
+        copyBtn.classList.toggle('is-copied', copied);
+        window.clearTimeout(copyBtn._copyTimer);
+        copyBtn._copyTimer = window.setTimeout(() => {
+          copyBtn.textContent = origLabel;
+          copyBtn.classList.remove('is-copied');
+        }, 1800);
+      });
+    });
+  }
+
   // Initialize
   initTheme();
   initTopicPillars();
   initPresetBars();
+  initToolHandoffTabs();
   migrateLegacyGuestStorageOnce();
   const restored = loadLocalDraft(null);
   if (restored && state.packSlug) slugEditedManually = true;

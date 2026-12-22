@@ -358,6 +358,8 @@
     const readmeParts = [
       `# ${title}`,
       '',
+      'Compatible with Google Flow & Antigravity, ChatGPT, Claude / Claude Code, Codex, Higgsfield, and other AI video tools.',
+      '',
       '## Antigravity Execution Directive & Google Flow Credit-Spend Authorization',
       '',
       '- **Use All Details Directly From This Pack**: Read `README.md`, `00-cast.md`, `01-locations.md`, `02-scene-NN.md`, `03-flow-agent.md`, `shots.csv`, `04-antigravity.md`, and `questionnaire.json` directly.',
@@ -474,7 +476,7 @@
       if (c.wardrobe) castLines.push(`- **Wardrobe / Framing**: ${c.wardrobe}`);
       if (c.voice) castLines.push(`- **Voice / Delivery**: ${c.voice}`);
 
-      const idSpecs = [
+      const legacyIdSpecs = [
         c.identityAge ? `Age: ${c.identityAge}` : '',
         c.identityBuild ? `Build/Proportions: ${c.identityBuild}` : '',
         c.identityFace ? `Face/Eyes: ${c.identityFace}` : '',
@@ -482,19 +484,32 @@
         c.identityHairHeadwear ? `Hair/Headwear: ${c.identityHairHeadwear}` : '',
         c.identityMarkers ? `Permanent Markers: ${c.identityMarkers}` : ''
       ].filter(Boolean);
-      if (idSpecs.length) castLines.push(`- **Immutable Identity (Locked Across Every Shot)**: ${idSpecs.join(' | ')}`);
-      if (c.wardrobeLayers) castLines.push(`- **Exact Wardrobe Inventory (Hex notes stay in markdown only)**: ${c.wardrobeLayers}`);
-      if (c.wardrobeFootwear) castLines.push(`- **Footwear**: ${c.wardrobeFootwear}`);
-      if (c.wardrobeAsymmetry) castLines.push(`- **Left / Right Asymmetry Lock**: ${c.wardrobeAsymmetry}`);
-      if (c.sceneState) castLines.push(`- **Scene State (Variable per shot — separate from Identity)**: ${c.sceneState}`);
+      const fixedLookText = [c.fixedLookMarkers, legacyIdSpecs.join(' | ')]
+        .map((v) => String(v || '').trim())
+        .filter(Boolean)
+        .join('; ');
+      const outfitDetailsText = [
+        c.outfitLeftRight,
+        c.wardrobeLayers,
+        c.wardrobeFootwear ? `Footwear: ${c.wardrobeFootwear}` : '',
+        c.wardrobeAsymmetry ? `L/R Asymmetry: ${c.wardrobeAsymmetry}` : ''
+      ].map((v) => String(v || '').trim()).filter(Boolean).join('; ');
+      const avoidDriftText = [c.avoidCastDrift, c.doNotChangeLock, c.antiBleedRules]
+        .map((v) => String(v || '').trim())
+        .filter(Boolean)
+        .join('; ');
+      const verbatimAnchorText = String(
+        c.verbatimAnchor || (genLib && typeof genLib.buildVerbatimAnchor === 'function' ? genLib.buildVerbatimAnchor(c) : '')
+      ).trim();
+
+      if (fixedLookText) castLines.push(`- **Fixed Look & Markers**: ${fixedLookText}`);
+      if (outfitDetailsText) castLines.push(`- **Outfit & Left/Right Details (Hex notes stay in markdown only)**: ${outfitDetailsText}`);
+      if (avoidDriftText) castLines.push(`- **Avoid / Must Not Change**: ${avoidDriftText}`);
+      if (c.sceneState) castLines.push(`- **Scene State (Variable per shot)**: ${c.sceneState}`);
       if (c.refProp) castLines.push(`- **Hero Prop / Object Slot (ref_2_prop)**: ${c.refProp}`);
-      if (c.verbatimAnchor) castLines.push(`- **Verbatim Anchor String (Paste Word-for-Word)**: ${c.verbatimAnchor}`);
-      if (c.doNotChangeLock) castLines.push(`- **Do-Not-Change / Negative Lock**: ${c.doNotChangeLock}`);
-      if (c.antiBleedRules) {
-        castLines.push(`- **Multi-Character Anti-Bleed Rules**: ${c.antiBleedRules}`);
-      } else if (castList.length >= 2) {
-        castLines.push('- **Multi-Character Anti-Bleed Rules**: Keep contrasting wardrobe colors/materials, assign distinct screen sides (left vs. right) and gaze directions (camera-left / camera-right), and prefer over-the-shoulder singles over wide two-shots during dialogue.');
-      }
+      if (verbatimAnchorText) castLines.push(`- **Verbatim Anchor String (Paste Word-for-Word)**: ${verbatimAnchorText}`);
+      castLines.push('- **Scene State Separation (Auto)**: Keep temporary shot expressions, posture, dust/dampness, and held props separate from locked character identity so fixed traits never drift.');
+      castLines.push('- **Multi-Character Anti-Bleed (Auto)**: When 2+ characters share a frame, pair contrasting outfits/materials, assign distinct screen sides (left vs. right) and gaze directions (camera-left / camera-right), and prefer over-the-shoulder singles over wide two-shots during dialogue.');
 
       const turnaroundPrompt = genLib && typeof genLib.buildFourPanelTurnaroundPrompt === 'function'
         ? genLib.buildFourPanelTurnaroundPrompt(c, visualStyleContext)
@@ -671,9 +686,11 @@
         if (ref2Prop) refSlotLabelParts.push(`reference image 2 (${ref2Prop})`);
         refSlotLabelParts.push(`reference image 3 (${ref3Location})`);
         const refSlotPromptText = `Use ${refSlotLabelParts.join(', ')}.`;
-        const verbatimAnchorText = String(castObj.verbatimAnchor || '').trim();
+        const verbatimAnchorText = String(
+          castObj.verbatimAnchor || (genLib && typeof genLib.buildVerbatimAnchor === 'function' ? genLib.buildVerbatimAnchor(castObj) : '')
+        ).trim();
         const sceneStateClause = String(castObj.sceneState || '').trim();
-        const negLockClause = String(castObj.doNotChangeLock || '').trim();
+        const negLockClause = [castObj.avoidCastDrift, castObj.doNotChangeLock].map((v) => String(v || '').trim()).filter(Boolean).join('; ');
         const locAxisClause = [
           sceneLoc.layoutLandmarks,
           sceneLoc.lightingTimeNotes,

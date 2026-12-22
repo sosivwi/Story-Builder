@@ -243,9 +243,13 @@
   function buildVerbatimAnchor(castItem) {
     const c = castItem && typeof castItem === 'object' ? castItem : {};
     if (!c) return '';
+    if (c.verbatimAnchor && String(c.verbatimAnchor).trim()) {
+      return stripHexCodes(c.verbatimAnchor);
+    }
     const segments = [];
     const namePart = stripHexCodes(c.name || '');
     const idParts = [
+      stripHexCodes(c.fixedLookMarkers || ''),
       c.identityAge ? `age ${stripHexCodes(c.identityAge)}` : '',
       stripHexCodes(c.identityBuild || ''),
       stripHexCodes(c.identityFace || ''),
@@ -255,6 +259,7 @@
     ].filter(Boolean);
     const visualFallback = stripHexCodes(c.appearance || '');
     const wardrobeParts = [
+      stripHexCodes(c.outfitLeftRight || ''),
       stripHexCodes(c.wardrobeLayers || ''),
       c.wardrobeFootwear ? `footwear: ${stripHexCodes(c.wardrobeFootwear)}` : '',
       c.wardrobeAsymmetry ? `asymmetry: ${stripHexCodes(c.wardrobeAsymmetry)}` : ''
@@ -266,6 +271,11 @@
       segments.push(idParts.join(', '));
     } else if (visualFallback) {
       segments.push(visualFallback);
+    }
+    if (!idParts.length && !visualFallback) {
+      // Nothing visual defined for look yet
+    } else if (idParts.length && visualFallback && !idParts.join(' ').toLowerCase().includes(visualFallback.toLowerCase())) {
+      segments.push(`(${visualFallback})`);
     }
     if (wardrobeParts.length) {
       segments.push(`wearing ${wardrobeParts.join(', ')}`);
@@ -287,15 +297,18 @@
     const styleDesc = stripHexCodes(visualStyleContext) || 'the active project visual style';
 
     const traitTokens = [
+      c.appearance ? stripHexCodes(c.appearance) : '',
+      c.fixedLookMarkers ? `fixed look & markers: ${stripHexCodes(c.fixedLookMarkers)}` : '',
+      c.outfitLeftRight ? `outfit & left/right details: ${stripHexCodes(c.outfitLeftRight)}` : '',
+      !c.outfitLeftRight && c.wardrobe ? `outfit: ${stripHexCodes(c.wardrobe)}` : '',
       c.verbatimAnchor ? stripHexCodes(c.verbatimAnchor) : '',
-      !c.verbatimAnchor && c.appearance ? stripHexCodes(c.appearance) : '',
       c.identityAge ? `age ${stripHexCodes(c.identityAge)}` : '',
       c.identityBuild ? `proportions ${stripHexCodes(c.identityBuild)}` : '',
       c.identityFace ? `face/eyes ${stripHexCodes(c.identityFace)}` : '',
       c.identitySurface ? `surface/tone ${stripHexCodes(c.identitySurface)}` : '',
       c.identityHairHeadwear ? `hair/headwear ${stripHexCodes(c.identityHairHeadwear)}` : '',
       c.identityMarkers ? `markers ${stripHexCodes(c.identityMarkers)}` : '',
-      c.wardrobeLayers ? `garments ${stripHexCodes(c.wardrobeLayers)}` : (!c.verbatimAnchor && c.wardrobe ? `garments ${stripHexCodes(c.wardrobe)}` : ''),
+      c.wardrobeLayers ? `garments ${stripHexCodes(c.wardrobeLayers)}` : '',
       c.wardrobeFootwear ? `footwear ${stripHexCodes(c.wardrobeFootwear)}` : '',
       c.wardrobeAsymmetry ? `left/right asymmetry ${stripHexCodes(c.wardrobeAsymmetry)}` : ''
     ].filter(Boolean);

@@ -165,7 +165,7 @@
     const castText = castList.length
       ? castList
           .map((c, idx) => {
-            const idParts = [
+            const legacyIdParts = [
               c.identityAge ? `Age: ${c.identityAge}` : '',
               c.identityBuild ? `Build: ${c.identityBuild}` : '',
               c.identityFace ? `Face/Eyes: ${c.identityFace}` : '',
@@ -173,23 +173,29 @@
               c.identityHairHeadwear ? `Hair/Headwear: ${c.identityHairHeadwear}` : '',
               c.identityMarkers ? `Markers: ${c.identityMarkers}` : ''
             ].filter(Boolean);
-            const wardParts = [
-              c.wardrobeLayers ? `Layers: ${c.wardrobeLayers}` : '',
+            const fixedLookSummary = [c.fixedLookMarkers, legacyIdParts.join(' | ')]
+              .map((v) => String(v || '').trim())
+              .filter(Boolean)
+              .join('; ');
+            const outfitSummary = [
+              c.outfitLeftRight,
+              c.wardrobeLayers,
               c.wardrobeFootwear ? `Footwear: ${c.wardrobeFootwear}` : '',
               c.wardrobeAsymmetry ? `L/R Asymmetry: ${c.wardrobeAsymmetry}` : ''
-            ].filter(Boolean);
+            ].map((v) => String(v || '').trim()).filter(Boolean).join('; ');
+            const avoidSummary = [c.avoidCastDrift, c.doNotChangeLock, c.antiBleedRules]
+              .map((v) => String(v || '').trim())
+              .filter(Boolean)
+              .join('; ');
             const parts = [
               `${idx + 1}. ${formatTextValue(c.name, 'Unnamed Subject')} (${formatTextValue(c.subjectType, 'General')})`,
               c.appearance ? `   Appearance / Visuals: ${c.appearance}` : null,
               c.wardrobe ? `   Wardrobe / Framing: ${c.wardrobe}` : null,
               c.voice ? `   Voice / Delivery: ${c.voice}` : null,
-              idParts.length ? `   Immutable Identity Lock: ${idParts.join(' | ')}` : null,
-              wardParts.length ? `   Wardrobe & Asymmetry Lock: ${wardParts.join(' | ')}` : null,
-              c.sceneState ? `   Scene State (Variable): ${c.sceneState}` : null,
-              c.refProp ? `   Hero Prop Ref (Ref 2): ${c.refProp}` : null,
-              c.verbatimAnchor ? `   Verbatim Anchor String: ${c.verbatimAnchor}` : null,
-              c.doNotChangeLock ? `   Negative / Do-Not-Change Lock: ${c.doNotChangeLock}` : null,
-              c.antiBleedRules ? `   Anti-Bleed Rules: ${c.antiBleedRules}` : null
+              fixedLookSummary ? `   Fixed Look & Markers: ${fixedLookSummary}` : null,
+              outfitSummary ? `   Outfit & Left/Right Details: ${outfitSummary}` : null,
+              avoidSummary ? `   Avoid / Must Not Change: ${avoidSummary}` : null,
+              c.verbatimAnchor ? `   Verbatim Anchor String: ${c.verbatimAnchor}` : null
             ].filter(Boolean);
             return parts.join('\n');
           })
