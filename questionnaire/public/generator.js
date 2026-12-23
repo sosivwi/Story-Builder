@@ -1162,15 +1162,7 @@
       `AI UGC ad for ${audienceLabel} addressing ${toMidSentencePhrase(problemLabel)} around ${productShort}. On screen: ${suppliedVisualSource}${suppliedVisualNotes ? ` (${suppliedVisualNotes})` : ''}. Voice-note pacing (~3 words/sec), facts only, zero invented stats/reviews, zero buzzwords.`
     );
 
-    const flowNotes = [
-      `AI UGC Ad Producer mode: ${scenes} scenes / ${totalShots} shots (~${totalSec}s, ~${totalWordBudget} spoken words at ~3 words/sec) for ${ratioSummary}.`,
-      'Speak naturally like a voice note; use ONLY user-supplied facts with zero invented stats, results, reviews, or buzzwords.',
-      suppliedVisualSource === 'Real screen recording / app view'
-        ? 'Generate creator phone clips in Google Flow; keep screen-recording slots open for real provided app footage.'
-        : 'Generate natural handheld phone-camera scenes one scene at a time in Google Flow and pause to report credit usage.',
-      'Skip existing clips in clips/ without altering original files.',
-      'Edit copies only inside work/ using word timings and full QA checks before export.'
-    ].join('\n');
+    const flowNotes = '';
 
     const voiceDeliveryNotes = allocations
       .map((alloc, idx) => {
@@ -1335,13 +1327,7 @@
     const platformsSummary = activePlatforms.length ? activePlatforms.join(', ') : 'YouTube, Instagram, Facebook, and TikTok';
     const ratioSummary = [state.primaryAspectRatio, state.customAspectRatio].filter((v) => String(v || '').trim()).join(' | ') || '16:9 / 9:16';
 
-    const flowNotes = [
-      `Target: ${scenes} scenes / ${totalShots} shots (${ratioSummary}).`,
-      'Generate one scene at a time in Google Flow and pause to report credit usage.',
-      'Match target aspect ratio and attach cast/location references per shot.',
-      'Skip existing clips in clips/ without altering original files.',
-      'Edit copies only inside work/ and run full audio/video checks before export.'
-    ].join('\n');
+    const flowNotes = '';
 
     const platformFormattingNotes = `Formatting for ${platformsSummary}: keep subjects centered for 9:16 safe margins and captions readable.`;
     const exactSeconds = clipPlan.totalSeconds;

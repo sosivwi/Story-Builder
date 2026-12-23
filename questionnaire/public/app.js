@@ -13,16 +13,16 @@
   const packExporter = window.StoryBuilderPackExporter;
 
   const STEPS = [
-    { id: 1, label: '1. Project & series' },
-    { id: 2, label: '2. Platforms & ratio' },
-    { id: 3, label: '3. Length & shots' },
-    { id: 4, label: '4. Topic & outline' },
-    { id: 5, label: '5. Style & rules' },
-    { id: 6, label: '6. Voice & delivery' },
-    { id: 7, label: '7. Cast & visuals' },
-    { id: 8, label: '8. Locations' },
-    { id: 9, label: '9. Flow & notes' },
-    { id: 10, label: '10. Review & export' }
+    { id: 1, label: '1. Project & series', stage: 'Setup', optional: false },
+    { id: 2, label: '2. Platforms & ratio', stage: 'Setup', optional: false },
+    { id: 3, label: '3. Length & shots', stage: 'Setup', optional: false },
+    { id: 4, label: '4. Topic & outline', stage: 'Story', optional: false },
+    { id: 5, label: '5. Style & rules', stage: 'Polish (Optional)', optional: true },
+    { id: 6, label: '6. Voice & delivery', stage: 'Polish (Optional)', optional: true },
+    { id: 7, label: '7. Cast & visuals', stage: 'Polish (Optional)', optional: true },
+    { id: 8, label: '8. Locations', stage: 'Polish (Optional)', optional: true },
+    { id: 9, label: '9. Camera & notes', stage: 'Polish (Optional)', optional: true },
+    { id: 10, label: '10. Review & export', stage: 'Export', optional: false }
   ];
 
   const PLATFORM_BUNDLES = {
@@ -88,35 +88,39 @@
     custom: ''
   };
 
+  function mergeUniqueSegments(parts, joiner = '; ') {
+    const out = [];
+    const seenLower = [];
+    parts.forEach((raw) => {
+      const val = String(raw || '').trim();
+      if (!val) return;
+      const low = val.toLowerCase();
+      if (seenLower.some((existing) => existing === low || existing.includes(low))) return;
+      seenLower.push(low);
+      out.push(val);
+    });
+    return out.join(joiner);
+  }
+
   function createEmptyCast(name = '') {
     return {
       name,
       subjectType: 'On-camera presenter / narrator',
       appearance: '',
-      wardrobe: '',
-      voice: '',
       fixedLookMarkers: '',
       outfitLeftRight: '',
-      avoidCastDrift: ''
+      avoidCastDrift: '',
+      refProp: ''
     };
   }
 
   function migrateLegacyCastLock(rawCast, cleanCast) {
     const src = rawCast && typeof rawCast === 'object' ? rawCast : {};
-    const mergeUnique = (parts) => {
-      const seen = new Set();
-      const out = [];
-      parts.forEach((p) => {
-        const val = String(p || '').trim();
-        if (val && !seen.has(val)) {
-          seen.add(val);
-          out.push(val);
-        }
-      });
-      return out.join('; ');
-    };
-
-    cleanCast.fixedLookMarkers = mergeUnique([
+    cleanCast.appearance = mergeUniqueSegments([
+      cleanCast.appearance,
+      src.voice ? `Voice/ref: ${src.voice}` : ''
+    ]);
+    cleanCast.fixedLookMarkers = mergeUniqueSegments([
       cleanCast.fixedLookMarkers,
       src.identityAge,
       src.identityBuild,
@@ -126,15 +130,16 @@
       src.identityMarkers,
       src.verbatimAnchor
     ]);
-    cleanCast.outfitLeftRight = mergeUnique([
+    cleanCast.outfitLeftRight = mergeUniqueSegments([
       cleanCast.outfitLeftRight,
+      src.wardrobe,
       src.wardrobeLayers,
       src.wardrobeFootwear,
       src.wardrobeAsymmetry,
       src.sceneState ? `Scene state: ${src.sceneState}` : '',
       src.refProp ? `Hero prop: ${src.refProp}` : ''
     ]);
-    cleanCast.avoidCastDrift = mergeUnique([
+    cleanCast.avoidCastDrift = mergeUniqueSegments([
       cleanCast.avoidCastDrift,
       src.doNotChangeLock || src.doNotChange || src.negativeLock,
       src.antiBleedRules || src.antiBleed
@@ -146,9 +151,6 @@
     return {
       name,
       environment: '',
-      lighting: '',
-      paletteProps: '',
-      continuityNotes: '',
       layoutLandmarks: '',
       lightingTimeNotes: '',
       avoidMustNotChange: ''
@@ -157,26 +159,15 @@
 
   function migrateLegacyLocationLock(rawLoc, cleanLoc) {
     const src = rawLoc && typeof rawLoc === 'object' ? rawLoc : {};
-    const mergeUnique = (parts) => {
-      const seen = new Set();
-      const out = [];
-      parts.forEach((p) => {
-        const val = String(p || '').trim();
-        if (val && !seen.has(val)) {
-          seen.add(val);
-          out.push(val);
-        }
-      });
-      return out.join('; ');
-    };
     const leftVal = src.mapLeft || src.left;
     const centerVal = src.mapCenter || src.center;
     const rightVal = src.mapRight || src.right;
     const backVal = src.mapBack || src.back;
     const revVal = src.mapReverseAngle || src.reverseAngle;
 
-    cleanLoc.layoutLandmarks = mergeUnique([
+    cleanLoc.layoutLandmarks = mergeUniqueSegments([
       cleanLoc.layoutLandmarks,
+      src.paletteProps,
       src.locationIdentity,
       src.locProportions,
       src.locDoorsWindows,
@@ -187,14 +178,16 @@
       backVal ? `Back: ${backVal}` : '',
       revVal ? `Reverse angle: ${revVal}` : ''
     ]);
-    cleanLoc.lightingTimeNotes = mergeUnique([
+    cleanLoc.lightingTimeNotes = mergeUniqueSegments([
       cleanLoc.lightingTimeNotes,
+      src.lighting,
       src.locSceneState || src.sceneState,
       src.lightingDirection,
       src.lightAxisLock || src.axisLock
     ]);
-    cleanLoc.avoidMustNotChange = mergeUnique([
+    cleanLoc.avoidMustNotChange = mergeUniqueSegments([
       cleanLoc.avoidMustNotChange,
+      src.continuityNotes,
       src.locExclusions || src.exclusions
     ]);
     return cleanLoc;
@@ -203,8 +196,6 @@
   function isBlankCast(item) {
     return !item.name
       && !item.appearance
-      && !item.wardrobe
-      && !item.voice
       && !item.fixedLookMarkers
       && !item.outfitLeftRight
       && !item.avoidCastDrift;
@@ -213,9 +204,6 @@
   function isBlankLocation(item) {
     return !item.name
       && !item.environment
-      && !item.lighting
-      && !item.paletteProps
-      && !item.continuityNotes
       && !item.layoutLandmarks
       && !item.lightingTimeNotes
       && !item.avoidMustNotChange;
@@ -253,7 +241,7 @@
       secondaryAspectRatio: '9:16 (Shorts, Reels, Stories)',
       customAspectRatio: '',
       outputResolution: '1080p',
-      platformFormattingNotes: 'Keep subjects inside 9:16 vertical UI safe margins\nUse clean legible captions for muted Instagram and Facebook autoplay',
+      platformFormattingNotes: '',
       lengthPreset: '2-min',
       mainLength: '2 mins',
       targetDurationSeconds: 120,
@@ -265,6 +253,8 @@
       sceneCount: '4',
       shotCount: '20',
       pacingNotes: 'Balanced visual rhythm (5-7 sec per shot)',
+      step4SourceMode: 'idea',
+      scriptLockVerbatim: true,
       outlineMode: 'auto',
       topicPillar: 'Education / Explainers',
       customTopicPillar: '',
@@ -299,7 +289,7 @@
       brandingPreset: 'none',
       brandingMusicNotes: BRANDING_PRESETS.none,
       sfxMusicBalance: '',
-      disclosureNotes: 'Enable YouTube altered/synthetic content and Meta AI info disclosures where realistic AI visuals or voices are used',
+      disclosureNotes: '',
       customRules: '',
       cast: [createEmptyCast()],
       characterRefLock: '',
@@ -310,7 +300,7 @@
       selectedCameraMovements: [],
       cameraMovementNotes: '',
       sceneTransitionNotes: '',
-      flowNotes: 'Generate one scene at a time in Google Flow and pause to report credit usage.\nMatch target aspect ratio and attach cast/location references per shot.\nSkip existing clips in clips/ without altering original files.\nEdit copies only inside work/ and run full audio/video checks before export.',
+      flowNotes: '',
       reviewNotes: '',
       visitedSteps: [1],
       confirmedSteps: [],
@@ -744,6 +734,34 @@
     merged.selectedCameraMovements = Array.isArray(raw && raw.selectedCameraMovements) ? raw.selectedCameraMovements : [];
     merged.cameraMovementNotes = String((raw && raw.cameraMovementNotes) || '');
     merged.sceneTransitionNotes = String((raw && raw.sceneTransitionNotes) || '');
+    merged.step4SourceMode = (raw && raw.step4SourceMode === 'script') ? 'script' : 'idea';
+    merged.scriptLockVerbatim = (raw && typeof raw.scriptLockVerbatim === 'boolean') ? raw.scriptLockVerbatim : true;
+    merged.reviewNotes = String((raw && raw.reviewNotes) || '');
+
+    // Preserve any non-boilerplate legacy visualVarietyPlan into visualColorLighting cleanly
+    const rawVariety = String((raw && raw.visualVarietyPlan) || '').trim();
+    if (rawVariety && !/^Visual approach:/i.test(rawVariety) && !/^Vary shots\b/i.test(rawVariety)) {
+      merged.visualColorLighting = mergeUniqueSegments([merged.visualColorLighting, rawVariety], '\n');
+    }
+
+    // Preserve any non-boilerplate legacy flowNotes into reviewNotes (and clear boilerplate)
+    const legacyBoilerplateFlowLines = new Set([
+      'Generate one scene at a time in Google Flow and pause to report credit usage.',
+      'Match target aspect ratio and attach cast/location references per shot.',
+      'Skip existing clips in clips/ without altering original files.',
+      'Edit copies only inside work/ and run full audio/video checks before export.',
+      'Batch-generate and approve still frames before spending video credits.',
+      'Pass strictly one start frame per clip generation request.'
+    ]);
+    const customFlowLines = String((raw && raw.flowNotes) || '')
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter((l) => l && !legacyBoilerplateFlowLines.has(l) && !/^Target:\s*\d+\s*scenes\s*\/\s*\d+\s*shots\b/i.test(l));
+    if (customFlowLines.length) {
+      merged.reviewNotes = mergeUniqueSegments([merged.reviewNotes, ...customFlowLines], '\n');
+    }
+    merged.flowNotes = customFlowLines.join('\n');
+
     merged.variationIndex = Number(raw && raw.variationIndex) || 0;
     merged.visitedSteps = Array.isArray(raw && raw.visitedSteps) && raw.visitedSteps.length
       ? raw.visitedSteps.filter((n) => Number.isInteger(n) && n >= 1 && n <= 10)
@@ -930,7 +948,7 @@
       if (el) el.value = state[key] ?? '';
     }
 
-    const radioGroups = ['projectType', 'ugcVisualSource', 'platformBundle', 'outputResolution', 'lengthPreset', 'maxClipPreset', 'outlineMode', 'topicPillar', 'hookStyle', 'cartoonStylePreset', 'referenceVideoFormula', 'brandingPreset', 'voiceGender', 'clipAudioMode'];
+    const radioGroups = ['projectType', 'ugcVisualSource', 'platformBundle', 'outputResolution', 'lengthPreset', 'maxClipPreset', 'step4SourceMode', 'outlineMode', 'topicPillar', 'hookStyle', 'cartoonStylePreset', 'referenceVideoFormula', 'brandingPreset', 'voiceGender', 'clipAudioMode'];
     for (const groupName of radioGroups) {
       form.querySelectorAll(`input[name="${groupName}"]`).forEach((r) => {
         r.checked = r.value === state[groupName];
@@ -938,6 +956,8 @@
     }
     const oneMoveEl = document.getElementById('oneMovePerShotRule');
     if (oneMoveEl) oneMoveEl.checked = state.oneMovePerShotRule !== false;
+    const scriptLockEl = document.getElementById('scriptLockVerbatim');
+    if (scriptLockEl) scriptLockEl.checked = state.scriptLockVerbatim !== false;
 
     form.querySelectorAll('input[name="platforms"]').forEach((cb) => {
       cb.checked = state.platforms.includes(cb.value);
@@ -1009,6 +1029,7 @@
     }
 
     syncUgcUi();
+    syncConditionalUi();
     updateClipMathSummary();
     renderSuggestedTopics();
     renderCameraLibrary();
@@ -1016,6 +1037,38 @@
     renderLocationsList();
     checkCastGuardrails();
     refreshDerivedUi();
+  }
+
+  function syncConditionalUi() {
+    const customPtGroup = document.getElementById('customProjectTypeGroup');
+    if (customPtGroup) {
+      customPtGroup.hidden = state.projectType !== 'Custom / Freeform';
+    }
+    const seriesMetaGroup = document.getElementById('seriesMetaGroup');
+    if (seriesMetaGroup) {
+      seriesMetaGroup.hidden = state.projectType !== 'Continuing series episode';
+    }
+    const secondaryRatioGroup = document.getElementById('secondaryRatioGroup');
+    if (secondaryRatioGroup) {
+      secondaryRatioGroup.hidden = !String(state.primaryAspectRatio || '').includes('Dual-ratio');
+    }
+    const brandingNotesGroup = document.getElementById('brandingMusicNotesGroup');
+    if (brandingNotesGroup) {
+      brandingNotesGroup.hidden = state.brandingPreset !== 'custom';
+    }
+    const step4IdeaControls = document.getElementById('step4IdeaControls');
+    const step4ScriptLockBox = document.getElementById('step4ScriptLockBox');
+    const outlineNotesLabel = document.getElementById('outlineNotesLabel');
+    const outlineNotesEl = document.getElementById('outlineNotes');
+    const isScriptMode = state.step4SourceMode === 'script';
+    if (step4IdeaControls) step4IdeaControls.hidden = isScriptMode;
+    if (step4ScriptLockBox) step4ScriptLockBox.hidden = !isScriptMode;
+    if (outlineNotesLabel) outlineNotesLabel.textContent = isScriptMode ? 'Paste your script' : 'Scene-by-scene outline';
+    if (outlineNotesEl) {
+      outlineNotesEl.placeholder = isScriptMode
+        ? 'Paste your finished script or dialogue lines here...'
+        : 'Auto-filled scene beats or write your own outline here.';
+    }
   }
 
   function syncChannelGuardrailCheckboxes() {
@@ -1044,21 +1097,34 @@
       if (el) state[key] = el.value;
     }
 
-    const radioGroups = ['projectType', 'ugcVisualSource', 'platformBundle', 'outputResolution', 'lengthPreset', 'maxClipPreset', 'outlineMode', 'topicPillar', 'hookStyle', 'cartoonStylePreset', 'referenceVideoFormula', 'brandingPreset', 'voiceGender', 'clipAudioMode'];
+    const radioGroups = ['projectType', 'ugcVisualSource', 'platformBundle', 'outputResolution', 'lengthPreset', 'maxClipPreset', 'step4SourceMode', 'outlineMode', 'topicPillar', 'hookStyle', 'cartoonStylePreset', 'referenceVideoFormula', 'brandingPreset', 'voiceGender', 'clipAudioMode'];
     for (const groupName of radioGroups) {
       const checked = form.querySelector(`input[name="${groupName}"]:checked`);
       if (checked) state[groupName] = checked.value;
     }
     const oneMoveEl = document.getElementById('oneMovePerShotRule');
     if (oneMoveEl) state.oneMovePerShotRule = oneMoveEl.checked;
+    const scriptLockEl = document.getElementById('scriptLockVerbatim');
+    if (scriptLockEl) state.scriptLockVerbatim = scriptLockEl.checked;
     state.ugcMode = state.projectType === 'AI UGC Ad Producer';
 
-    state.platforms = Array.from(form.querySelectorAll('input[name="platforms"]:checked')).map((el) => el.value);
-    state.placements = Array.from(form.querySelectorAll('input[name="placements"]:checked')).map((el) => el.value);
-    state.visualPresets = Array.from(form.querySelectorAll('input[name="visualPresets"]:checked')).map((el) => el.value);
-    state.visualGuardrails = Array.from(form.querySelectorAll('input[name="visualGuardrails"]:checked')).map((el) => el.value);
+    const platformCbs = Array.from(form.querySelectorAll('input[name="platforms"]:checked'));
+    if (form.querySelector('input[name="platforms"]')) {
+      state.platforms = platformCbs.map((el) => el.value);
+    }
+    if (form.querySelector('input[name="placements"]')) {
+      state.placements = Array.from(form.querySelectorAll('input[name="placements"]:checked')).map((el) => el.value);
+    }
+    if (form.querySelector('input[name="visualPresets"]')) {
+      state.visualPresets = Array.from(form.querySelectorAll('input[name="visualPresets"]:checked')).map((el) => el.value);
+    }
+    if (form.querySelector('input[name="visualGuardrails"]')) {
+      state.visualGuardrails = Array.from(form.querySelectorAll('input[name="visualGuardrails"]:checked')).map((el) => el.value);
+    }
     const checkedGuardrails = Array.from(form.querySelectorAll('input[name="channelGuardrails"]:checked')).map((el) => el.value);
-    state.channelGuardrails = checkedGuardrails.length ? checkedGuardrails : ['None / Custom Only'];
+    if (form.querySelector('input[name="channelGuardrails"]')) {
+      state.channelGuardrails = checkedGuardrails.length ? checkedGuardrails : ['None / Custom Only'];
+    }
     if (gen && typeof gen.parseDurationSeconds === 'function') {
       state.maxClipSeconds = gen.clampMaxClipSeconds(state.maxClipSeconds);
       state.targetDurationSeconds = gen.parseDurationSeconds(state.mainLength, state.sceneCount, state.shotCount);
@@ -1294,35 +1360,6 @@
         handleStateChanged(false, 7);
       }));
 
-      const adv = document.createElement('details');
-      adv.className = 'item-advanced';
-      const advSummary = document.createElement('summary');
-      advSummary.textContent = 'Advanced details (optional)';
-      adv.appendChild(advSummary);
-
-      const advBody = document.createElement('div');
-      advBody.className = 'advanced-body';
-      advBody.appendChild(makeTextField('Subject role or type', item.subjectType, 'e.g. Lead presenter, Dialogue partner, Diagrams', (val) => {
-        state.cast[index].subjectType = val;
-        handleStateChanged(false, 7);
-      }, 'castTypeSuggestions'));
-
-      const gridBottom = document.createElement('div');
-      gridBottom.className = 'two-col';
-      gridBottom.appendChild(makeTextField('Wardrobe or framing', item.wardrobe, 'e.g. Casual solid top or tight close-up', (val) => {
-        state.cast[index].wardrobe = val;
-        checkCastGuardrails();
-        handleStateChanged(false, 7);
-      }));
-      gridBottom.appendChild(makeTextField('Voice or reference notes', item.voice, 'e.g. Conversational voice or reuse ep01 reference', (val) => {
-        state.cast[index].voice = val;
-        checkCastGuardrails();
-        handleStateChanged(false, 7);
-      }));
-      advBody.appendChild(gridBottom);
-      adv.appendChild(advBody);
-      block.appendChild(adv);
-
       const strictLock = document.createElement('details');
       strictLock.className = 'item-advanced item-strict-lock';
       const strictSummary = document.createElement('summary');
@@ -1405,33 +1442,6 @@
         state.locations[index].environment = val;
         handleStateChanged(false, 8);
       }));
-
-      const adv = document.createElement('details');
-      adv.className = 'item-advanced';
-      const advSummary = document.createElement('summary');
-      advSummary.textContent = 'Advanced details (optional)';
-      adv.appendChild(advSummary);
-
-      const advBody = document.createElement('div');
-      advBody.className = 'advanced-body';
-      advBody.appendChild(makeTextField('Lighting and time of day', loc.lighting, 'e.g. Soft window daylight or warm evening lamp', (val) => {
-        state.locations[index].lighting = val;
-        handleStateChanged(false, 8);
-      }));
-
-      const gridBottom = document.createElement('div');
-      gridBottom.className = 'two-col';
-      gridBottom.appendChild(makeTextField('Color palette and key props', loc.paletteProps, 'e.g. Warm wood, mug, notebook', (val) => {
-        state.locations[index].paletteProps = val;
-        handleStateChanged(false, 8);
-      }));
-      gridBottom.appendChild(makeTextField('Continuity lock notes', loc.continuityNotes, 'e.g. Keep prop placement consistent', (val) => {
-        state.locations[index].continuityNotes = val;
-        handleStateChanged(false, 8);
-      }));
-      advBody.appendChild(gridBottom);
-      adv.appendChild(advBody);
-      block.appendChild(adv);
 
       const locLock = document.createElement('details');
       locLock.className = 'item-advanced item-strict-lock';
@@ -1593,7 +1603,16 @@
     stepNav.innerHTML = '';
     stepNavButtons.clear();
 
+    let currentStage = '';
     STEPS.forEach((step) => {
+      if (step.stage && step.stage !== currentStage) {
+        currentStage = step.stage;
+        const stageHeading = document.createElement('div');
+        stageHeading.className = 'step-nav-stage';
+        stageHeading.textContent = step.stage;
+        stepNav.appendChild(stageHeading);
+      }
+
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'step-nav-btn';
@@ -1610,11 +1629,20 @@
       labelSpan.textContent = step.label;
       btn.appendChild(labelSpan);
 
+      const badges = document.createElement('span');
+      badges.className = 'step-nav-badges';
+      if (step.optional) {
+        const opt = document.createElement('span');
+        opt.className = 'step-nav-opt';
+        opt.textContent = 'Optional';
+        badges.appendChild(opt);
+      }
       const mark = document.createElement('span');
       mark.className = 'step-nav-check';
       mark.textContent = 'Done';
       mark.hidden = true;
-      btn.appendChild(mark);
+      badges.appendChild(mark);
+      btn.appendChild(badges);
 
       stepNav.appendChild(btn);
       stepNavButtons.set(step.id, { btn, mark });
@@ -1653,21 +1681,48 @@
     const pillarDisplay = [state.topicPillar, state.customTopicPillar].filter((v) => String(v || '').trim()).join(' | ');
     const hookDisplay = [state.hookStyle, state.customHookStyle].filter((v) => String(v || '').trim()).join(' | ');
 
+    const hasCastDetail = state.cast.some((c) => String((c && c.name) || '').trim() || String((c && c.appearance) || '').trim() || String((c && c.fixedLookMarkers) || '').trim());
+    const hasLocDetail = state.locations.some((l) => String((l && l.name) || '').trim() || String((l && l.environment) || '').trim() || String((l && l.layoutLandmarks) || '').trim());
+    const hasVoiceDetail = Boolean(
+      state.voiceGender === 'Male'
+      || state.voiceGender === 'Female'
+      || state.voiceStyle.trim()
+      || state.voicePace.trim()
+      || state.voiceEmotion.trim()
+      || state.voiceAccentNotes.trim()
+      || state.voiceDeliveryNotes.trim()
+    );
+    const hasStyleCustom = Boolean(
+      state.customRules.trim()
+      || state.visualMedium.trim()
+      || state.visualColorLighting.trim()
+      || (state.cartoonStylePreset && state.cartoonStylePreset !== 'none')
+      || (state.referenceVideoFormula && state.referenceVideoFormula !== 'none')
+    );
+    const hasCamNotes = Boolean(
+      (Array.isArray(state.selectedCameraMovements) && state.selectedCameraMovements.length)
+      || state.cameraMovementNotes.trim()
+      || state.sceneTransitionNotes.trim()
+      || state.reviewNotes.trim()
+    );
+
     const checks = [
-      { label: 'Working video title', ok: Boolean(state.title.trim()) },
-      { label: 'Target platforms selected', ok: Boolean(platformsDisplay) },
-      { label: 'Aspect ratio locked', ok: Boolean(ratioDisplay) },
-      { label: 'Length & shot count set', ok: Boolean(state.mainLength.trim() || state.shotCount) },
-      { label: 'Concept & scene outline', ok: Boolean(state.outlineNotes.trim()) },
-      { label: 'Cast or visual subjects', ok: state.cast.some((c) => String((c && c.name) || '').trim() || String((c && c.appearance) || '').trim()) },
-      { label: 'Locations or settings', ok: state.locations.some((l) => String((l && l.name) || '').trim() || String((l && l.environment) || '').trim()) },
-      { label: 'Voice & delivery set', ok: Boolean(state.voiceStyle.trim() || state.voicePace.trim() || state.voiceEmotion.trim() || state.voiceDeliveryNotes.trim()) },
-      { label: 'Rules reviewed', ok: Boolean((Array.isArray(state.channelGuardrails) && state.channelGuardrails.length) || state.customRules.trim()) }
+      { label: 'Working video title', ok: Boolean(state.title.trim()), required: true },
+      { label: 'Target platforms selected', ok: Boolean(platformsDisplay), required: true },
+      { label: 'Aspect ratio locked', ok: Boolean(ratioDisplay), required: true },
+      { label: 'Length & shot count set', ok: Boolean(state.mainLength.trim() || state.shotCount), required: true },
+      { label: state.step4SourceMode === 'script' ? 'Script pasted' : 'Concept & scene outline', ok: Boolean(state.outlineNotes.trim()), required: true },
+      { label: 'Style & rules', ok: hasStyleCustom, required: false },
+      { label: 'Voice & delivery', ok: hasVoiceDetail, required: false },
+      { label: 'Cast or visual subjects', ok: hasCastDetail, required: false },
+      { label: 'Locations or settings', ok: hasLocDetail, required: false },
+      { label: 'Camera moves & notes', ok: hasCamNotes, required: false }
     ];
     if (isUgcMode()) {
       checks.splice(1, 0, {
         label: 'UGC product, viewer & problem moment',
-        ok: Boolean(String(state.ugcProduct || '').trim() && String(state.ugcAudience || '').trim() && String(state.ugcProblemMoment || '').trim())
+        ok: Boolean(String(state.ugcProduct || '').trim() && String(state.ugcAudience || '').trim() && String(state.ugcProblemMoment || '').trim()),
+        required: true
       });
     }
 
@@ -1681,8 +1736,16 @@
     checkGrid.className = 'checklist-grid';
     checks.forEach((chk) => {
       const row = document.createElement('div');
-      row.className = chk.ok ? 'check-ok' : 'check-miss';
-      row.textContent = `${chk.ok ? '[Ready]' : '[Needs detail]'} ${chk.label}`;
+      if (chk.ok) {
+        row.className = 'check-ok';
+        row.textContent = `[Ready] ${chk.label}`;
+      } else if (chk.required) {
+        row.className = 'check-miss';
+        row.textContent = `[Needs detail] ${chk.label}`;
+      } else {
+        row.className = 'check-neutral';
+        row.textContent = `[Optional — Using defaults] ${chk.label}`;
+      }
       checkGrid.appendChild(row);
     });
     readinessChecklist.appendChild(checkGrid);
@@ -1726,8 +1789,9 @@
       {
         heading: 'Topic & Outline',
         rows: [
+          ['Starting point', state.step4SourceMode === 'script' ? `I already have a script${state.scriptLockVerbatim !== false ? ' (Script lock: word-for-word)' : ''}` : 'Start from a 1-line idea'],
           ['Title', state.title || '(Untitled)'],
-          ['Outline', state.outlineNotes || '(Not specified)']
+          [state.step4SourceMode === 'script' ? 'Script' : 'Outline', state.outlineNotes || '(Not specified)']
         ]
       },
       {
@@ -1758,19 +1822,17 @@
       {
         heading: 'Advanced Details Included in PDF',
         rows: [
-          ['Pack folder slug & episode', [state.packSlug || '(Auto on export)', state.episodeLabel].filter(Boolean).join(' | ')],
+          ['Pack folder slug & episode', [state.packSlug || slugify(state.title) || '(Auto on export)', state.episodeLabel].filter(Boolean).join(' | ')],
           ['Series continuity notes', state.continuityNotes || '(None)'],
-          ['Placements & secondary ratio', [state.outputResolution || '1080p', state.placements.join(', '), state.secondaryAspectRatio].filter(Boolean).join(' | ')],
-          ['Framing & captions', [state.platformFormattingNotes, state.captionTimingNotes].filter(Boolean).join('\n') || '(None)'],
-          ['Short cut, pacing & framing rules', [state.shortLength || 'N/A', state.pacingNotes, state.shotFramingRules].filter(Boolean).join('\n')],
-          ['Topic style, hook & CTA', [pillarDisplay, hookDisplay, state.openingHook, state.closingCta].filter(Boolean).join(' | ') || '(Not specified)'],
-          ['Visual style & audio balance', [state.visualMedium, state.visualColorLighting, Array.isArray(state.visualGuardrails) ? state.visualGuardrails.join(', ') : '', state.visualVarietyPlan, state.brandingMusicNotes, state.sfxMusicBalance, state.disclosureNotes].filter(Boolean).join('\n') || '(None)'],
+          ['Output resolution & secondary ratio', [state.outputResolution || '1080p', state.secondaryAspectRatio].filter(Boolean).join(' | ')],
+          ['Topic style, hook & CTA', [pillarDisplay, hookDisplay, state.coreConcept, state.openingHook, state.closingCta].filter(Boolean).join(' | ') || '(Not specified)'],
+          ['Visual style & audio balance', [state.visualMedium, state.visualColorLighting, state.brandingMusicNotes, state.sfxMusicBalance, state.disclosureNotes].filter(Boolean).join('\n') || '(None)'],
           ['Reference lock & recurring continuity', [state.characterRefLock, state.recurringContinuityNotes].filter(Boolean).join('\n') || '(None)'],
           ['Camera presets & one-move rule', [
             state.oneMovePerShotRule === false ? 'One-move-per-shot rule: Disabled' : 'One-move-per-shot rule: Enabled (separate camera motion from scene/subject)',
             state.cameraMovementNotes || (Array.isArray(state.selectedCameraMovements) && state.selectedCameraMovements.length && gen ? gen.formatCameraMovementsSummary(state.selectedCameraMovements) : '')
           ].filter(Boolean).join('\n') || '(None)'],
-          ['Flow, audio mode & transitions', [state.clipAudioMode, state.sceneTransitionNotes, state.flowNotes, state.reviewNotes].filter(Boolean).join('\n') || '(None)']
+          ['Audio mode, transitions & notes', [state.clipAudioMode, state.sceneTransitionNotes, state.flowNotes, state.reviewNotes].filter(Boolean).join('\n') || '(None)']
         ]
       }
     ];
@@ -1816,12 +1878,14 @@
   }
 
   function updateLayoutVisibility() {
+    const skipBtn = document.getElementById('skipToExportBtn');
     if (viewMode === 'wizard') {
       stepPanels.forEach((panel) => {
         panel.hidden = Number(panel.dataset.step) !== currentStep;
       });
       wizardFooter.hidden = false;
       prevStepBtn.disabled = currentStep === 1;
+      if (skipBtn) skipBtn.hidden = !(currentStep >= 5 && currentStep <= 9);
       nextStepBtn.textContent = currentStep === STEPS.length ? 'Finish & Download Pack (.zip)' : 'Next step';
       footerStepCounter.textContent = `Step ${currentStep} of ${STEPS.length}`;
     } else {
@@ -1829,6 +1893,7 @@
         panel.hidden = false;
       });
       wizardFooter.hidden = true;
+      if (skipBtn) skipBtn.hidden = true;
     }
 
     if (viewMode === 'all' || currentStep === 10) {
@@ -3089,23 +3154,30 @@
     handleStateChanged(false, 1);
   });
 
-  document.getElementById('episodePresetChips').addEventListener('click', (e) => {
-    const btn = e.target.closest('.preset-chip');
-    if (!btn) return;
-    state.episodeLabel = btn.dataset.episode || '';
-    document.getElementById('episodeLabel').value = state.episodeLabel;
-    syncFormFromState();
-    handleStateChanged(false, 1);
-  });
+  const epChips = document.getElementById('episodePresetChips');
+  if (epChips) {
+    epChips.addEventListener('click', (e) => {
+      const btn = e.target.closest('.preset-chip');
+      if (!btn) return;
+      state.episodeLabel = btn.dataset.episode || '';
+      const epEl = document.getElementById('episodeLabel');
+      if (epEl) epEl.value = state.episodeLabel;
+      syncFormFromState();
+      handleStateChanged(false, 1);
+    });
+  }
 
-  document.getElementById('continuityPresetChips').addEventListener('change', (e) => {
-    const cb = e.target.closest('input[type="checkbox"]');
-    if (!cb) return;
-    toggleTextLine('continuityNotes', cb.value, cb.checked);
-    handleStateChanged(false, 1);
-  });
+  const contChips = document.getElementById('continuityPresetChips');
+  if (contChips) {
+    contChips.addEventListener('change', (e) => {
+      const cb = e.target.closest('input[type="checkbox"]');
+      if (!cb) return;
+      toggleTextLine('continuityNotes', cb.value, cb.checked);
+      handleStateChanged(false, 1);
+    });
+  }
 
-  // Event bindings: Step 2 bundles & formatting presets
+  // Event bindings: Step 2 bundles
   document.getElementById('platformBundleGrid').addEventListener('change', (e) => {
     const radio = e.target.closest('input[name="platformBundle"]');
     if (!radio) return;
@@ -3121,12 +3193,15 @@
     handleStateChanged(false, 2);
   });
 
-  document.getElementById('formatPresetChips').addEventListener('change', (e) => {
-    const cb = e.target.closest('input[type="checkbox"]');
-    if (!cb) return;
-    toggleTextLine('platformFormattingNotes', cb.value, cb.checked);
-    handleStateChanged(false, 2);
-  });
+  const formatChips = document.getElementById('formatPresetChips');
+  if (formatChips) {
+    formatChips.addEventListener('change', (e) => {
+      const cb = e.target.closest('input[type="checkbox"]');
+      if (!cb) return;
+      toggleTextLine('platformFormattingNotes', cb.value, cb.checked);
+      handleStateChanged(false, 2);
+    });
+  }
 
   // Event bindings: Step 3 length & pacing presets
   document.getElementById('lengthPresetGrid').addEventListener('change', (e) => {
@@ -3239,8 +3314,30 @@
     handleStateChanged(false, 3);
   });
 
-  // Event bindings: Step 4 auto-generate & hook style
+  // Event bindings: Step 4 starting mode, auto-generate & hook style
+  document.querySelectorAll('input[name="step4SourceMode"]').forEach((radio) => {
+    radio.addEventListener('change', () => {
+      state.step4SourceMode = radio.value === 'script' ? 'script' : 'idea';
+      if (state.step4SourceMode === 'script') {
+        state.outlineMode = 'manual';
+      } else if (!state.outlineMode) {
+        state.outlineMode = 'auto';
+      }
+      syncFormFromState();
+      handleStateChanged(false, 4);
+    });
+  });
+
+  const scriptLockCb = document.getElementById('scriptLockVerbatim');
+  if (scriptLockCb) {
+    scriptLockCb.addEventListener('change', () => {
+      state.scriptLockVerbatim = Boolean(scriptLockCb.checked);
+      handleStateChanged(false, 4);
+    });
+  }
+
   document.getElementById('autoGenerateBtn').addEventListener('click', () => {
+    state.step4SourceMode = 'idea';
     state.outlineMode = 'auto';
     applyAutoOutline(false);
     showBanner('success', 'Generated structured scene-by-scene outline matching your target duration, scene count, and max clip ceiling. Customize any field below before exporting.');
@@ -3261,7 +3358,8 @@
     radio.addEventListener('change', () => {
       state.hookStyle = radio.value;
       if (radio.value === 'Custom hook style') {
-        document.getElementById('customHookStyle').focus();
+        const chEl = document.getElementById('customHookStyle');
+        if (chEl) chEl.focus();
       } else if (state.outlineMode === 'auto' && state.title.trim()) {
         applyAutoOutline(false);
       } else {
@@ -3417,34 +3515,44 @@
     });
   }
 
-  document.getElementById('visualPresetChips').addEventListener('change', () => {
-    readScalarsFromForm();
-    if (state.visualPresets.length) {
-      state.visualVarietyPlan = `Visual approach: ${state.visualPresets.join('; ')}.`;
-      document.getElementById('visualVarietyPlan').value = state.visualVarietyPlan;
-    }
-    handleStateChanged(false, 5);
-  });
+  const visualChips = document.getElementById('visualPresetChips');
+  if (visualChips) {
+    visualChips.addEventListener('change', () => {
+      readScalarsFromForm();
+      if (state.visualPresets.length) {
+        state.visualVarietyPlan = `Visual approach: ${state.visualPresets.join('; ')}.`;
+        const vpEl = document.getElementById('visualVarietyPlan');
+        if (vpEl) vpEl.value = state.visualVarietyPlan;
+      }
+      handleStateChanged(false, 5);
+    });
+  }
 
   document.getElementById('brandingPresetGrid').addEventListener('change', (e) => {
     const radio = e.target.closest('input[name="brandingPreset"]');
     if (!radio) return;
     state.brandingPreset = radio.value;
-    if (radio.value === 'custom') {
-      document.getElementById('brandingMusicNotes').focus();
-    } else {
+    const notesEl = document.getElementById('brandingMusicNotes');
+    if (radio.value !== 'custom') {
       state.brandingMusicNotes = BRANDING_PRESETS[radio.value] || BRANDING_PRESETS.none;
-      document.getElementById('brandingMusicNotes').value = state.brandingMusicNotes;
+      if (notesEl) notesEl.value = state.brandingMusicNotes;
+    }
+    syncConditionalUi();
+    if (radio.value === 'custom' && notesEl) {
+      notesEl.focus();
     }
     handleStateChanged(false, 5);
   });
 
-  document.getElementById('compliancePresetChips').addEventListener('change', (e) => {
-    const cb = e.target.closest('input[type="checkbox"]');
-    if (!cb) return;
-    toggleTextLine('disclosureNotes', cb.value, cb.checked);
-    handleStateChanged(false, 5);
-  });
+  const complianceChips = document.getElementById('compliancePresetChips');
+  if (complianceChips) {
+    complianceChips.addEventListener('change', (e) => {
+      const cb = e.target.closest('input[type="checkbox"]');
+      if (!cb) return;
+      toggleTextLine('disclosureNotes', cb.value, cb.checked);
+      handleStateChanged(false, 5);
+    });
+  }
 
   // Event bindings: Step 7 & 8 quick custom subject/location creation
   function addCustomCastFromInput() {
@@ -3625,13 +3733,16 @@
     });
   }
 
-  // Event bindings: Step 9 Flow & QA presets
-  document.getElementById('flowPresetChips').addEventListener('change', (e) => {
-    const cb = e.target.closest('input[type="checkbox"]');
-    if (!cb) return;
-    toggleTextLine('flowNotes', cb.value, cb.checked);
-    handleStateChanged(false, 9);
-  });
+  // Event bindings: Step 9 QA notes (guarded legacy chip hook)
+  const flowPresetChipsEl = document.getElementById('flowPresetChips');
+  if (flowPresetChipsEl) {
+    flowPresetChipsEl.addEventListener('change', (e) => {
+      const cb = e.target.closest('input[type="checkbox"]');
+      if (!cb) return;
+      toggleTextLine('flowNotes', cb.value, cb.checked);
+      handleStateChanged(false, 9);
+    });
+  }
 
   // Event bindings: Step 9 Regenerate button with undo
   document.getElementById('regenerateReviewBtn').addEventListener('click', () => {
@@ -3668,9 +3779,12 @@
     }
   });
 
-  document.getElementById('packSlug').addEventListener('input', (e) => {
-    slugEditedManually = Boolean(e.target.value.trim());
-  });
+  const packSlugInput = document.getElementById('packSlug');
+  if (packSlugInput) {
+    packSlugInput.addEventListener('input', (e) => {
+      slugEditedManually = Boolean(e.target.value.trim());
+    });
+  }
 
   form.addEventListener('input', (e) => {
     if (
@@ -3693,25 +3807,20 @@
     if (
       e.target.closest('#castList')
       || e.target.closest('#locationsList')
-      || e.target.closest('#continuityPresetChips')
       || e.target.closest('#platformBundleGrid')
-      || e.target.closest('#formatPresetChips')
-      || e.target.closest('#captionTimingChips')
       || e.target.closest('#lengthPresetGrid')
       || e.target.closest('#maxClipPresetGrid')
       || e.target.closest('#pacingPresetChips')
-      || e.target.closest('#shotFramingRuleChips')
       || e.target.closest('#topicPillarGrid')
       || e.target.closest('#channelGuardrailGrid')
       || e.target.closest('#cartoonStylePresetGrid')
       || e.target.closest('#referenceFormulaGrid')
       || e.target.id === 'formulaAppendToggle'
-      || e.target.closest('#visualPresetChips')
       || e.target.closest('#brandingPresetGrid')
-      || e.target.closest('#compliancePresetChips')
       || e.target.closest('#voiceDeliveryCueChips')
       || e.target.closest('#recurringContinuityChips')
-      || e.target.closest('#flowPresetChips')
+      || e.target.name === 'step4SourceMode'
+      || e.target.id === 'scriptLockVerbatim'
     ) {
       return;
     }
@@ -3722,6 +3831,7 @@
         state.channelGuardrails = activeUgc ? ['Product / UGC Ad'] : suggestGuardrailsForPillar(state.topicPillar);
         syncChannelGuardrailCheckboxes();
       }
+      syncConditionalUi();
       if (e.target.value === 'Custom / Freeform') {
         const customPt = document.getElementById('customProjectType');
         if (customPt) customPt.focus();
@@ -3729,6 +3839,10 @@
       syncUgcUi();
       renderSuggestedTopics();
       checkCastGuardrails();
+    }
+    if (e.target.id === 'primaryAspectRatio') {
+      state.primaryAspectRatio = e.target.value;
+      syncConditionalUi();
     }
     if (e.target.id === 'customRules') checkCastGuardrails();
     if (e.target.name === 'platforms' || e.target.name === 'placements') {
@@ -3751,6 +3865,9 @@
             primaryEl.value = 'Both 16:9 and 9:16 (Dual-ratio)';
             if (secondaryEl) secondaryEl.value = '9:16 (Shorts, Reels, Stories)';
           }
+          state.primaryAspectRatio = primaryEl.value;
+          if (secondaryEl) state.secondaryAspectRatio = secondaryEl.value;
+          syncConditionalUi();
         }
       }
     }
@@ -3781,6 +3898,14 @@
   prevStepBtn.addEventListener('click', () => {
     if (currentStep > 1) setCurrentStep(currentStep - 1);
   });
+
+  const skipToExportBtn = document.getElementById('skipToExportBtn');
+  if (skipToExportBtn) {
+    skipToExportBtn.addEventListener('click', () => {
+      markStepConfirmed(currentStep);
+      setCurrentStep(10);
+    });
+  }
 
   nextStepBtn.addEventListener('click', () => {
     if (currentStep === 3) {

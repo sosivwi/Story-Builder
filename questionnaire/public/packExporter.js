@@ -293,15 +293,44 @@
       return globalDeliverySummary;
     }
 
-    const visualGuardrailText = Array.isArray(data.visualGuardrails) && data.visualGuardrails.length
-      ? data.visualGuardrails.join(', ')
-      : 'None selected';
+    const defaultVisualGuardrails = [
+      'No unrequested on-screen text baked into generated frames',
+      'No watermarks, logos, or corner badges',
+      'Avoid limb/prop morphing and distortion across motion'
+    ];
+    const mergedVisualGuardrails = [];
+    [
+      ...(Array.isArray(data.visualGuardrails) ? data.visualGuardrails : []),
+      ...defaultVisualGuardrails
+    ].forEach((rule) => {
+      const clean = String(rule || '').trim();
+      if (clean && !mergedVisualGuardrails.some((r) => r.toLowerCase() === clean.toLowerCase())) {
+        mergedVisualGuardrails.push(clean);
+      }
+    });
+    const visualGuardrailText = mergedVisualGuardrails.join(', ');
+    const isSeries = data.projectType === 'Continuing series episode' || Boolean(String(data.seriesName || '').trim());
+    const scriptLockActive = data.step4SourceMode === 'script' && data.scriptLockVerbatim !== false;
+    const SCRIPT_LOCK_LINE = "SCRIPT LOCK: Keep the user's dialogue/narration verbatim — do not rewrite or paraphrase lines.";
+    const BAKED_MULTI_TOOL_RULE = 'Generate one scene at a time in your chosen tool (Google Flow, Higgsfield, Kling, Runway, Seedance, etc.) and pause before paid batch runs. Match target aspect ratio and attach references in Ref 1 -> 2 -> 3 order. Skip existing clips in clips/ without altering originals. Edit copies only inside work/, trim before morphing drift, and run full audio/video checks before export.';
     const visualMediumText = String(data.visualMedium || '').trim();
     const visualColorText = String(data.visualColorLighting || '').trim();
     const charRefLockText = String(data.characterRefLock || '').trim();
     const recurringContinuityText = String(data.recurringContinuityNotes || '').trim();
-    const captionTimingText = String(data.captionTimingNotes || '').trim();
-    const shotFramingText = String(data.shotFramingRules || '').trim();
+    const captionTimingText = String(data.captionTimingNotes || '').trim()
+      || 'Sync spoken lines to concise 2-4 word readable caption chunks and brief title callouts inside safe margins.';
+    const shotFramingText = String(data.shotFramingRules || '').trim()
+      || 'Use brisk opening cuts (1.5-2.5s), vary shot sizes and camera angles (wide, medium, close-up) across cuts, hold a steady final payoff beat, and trim clip tails early before morphing or motion drift begins.';
+    const isVerticalTarget = /9:16|Dual-ratio/i.test(ratioText) || /\b(Instagram|Facebook|TikTok)\b/i.test(platformText);
+    const baseFormattingText = String(data.platformFormattingNotes || '').trim();
+    const verticalSafetyDefault = isVerticalTarget
+      ? 'Keep subjects, eyes, and captions centered inside 9:16 vertical UI safe margins; support muted autoplay clarity.'
+      : 'Keep primary subjects cleanly framed inside platform title-safe margins.';
+    const formattingText = baseFormattingText
+      ? (baseFormattingText.toLowerCase().includes('safe margin') ? baseFormattingText : `${baseFormattingText}\n${verticalSafetyDefault}`)
+      : verticalSafetyDefault;
+    const disclosureText = String(data.disclosureNotes || '').trim()
+      || 'Enable YouTube altered/synthetic content and Meta AI info disclosures where realistic AI visuals or voices are used; keep claims honest and accurate.';
     const sfxBalanceText = String(data.sfxMusicBalance || '').trim();
     const clipAudioModeText = String(data.clipAudioMode || '').trim() || 'With audio (dialogue / ambient SFX)';
     const sceneTransitionText = String(data.sceneTransitionNotes || '').trim();
@@ -370,6 +399,8 @@
       '',
       `- **Project Type**: ${data.projectType || 'Standalone video'}${data.customProjectType ? ` (${data.customProjectType})` : ''}`,
       data.seriesName ? `- **Series**: ${data.seriesName}${data.episodeLabel ? ` — ${data.episodeLabel}` : ''}` : null,
+      isSeries ? '- **Series Continuity Rules (Auto)**: Reuse existing cast, voice profiles, locations, lighting style, and established tone across episodes.' : null,
+      data.continuityNotes ? `- **Series Continuity Notes**: ${data.continuityNotes}` : null,
       `- **Target Platforms**: ${platformText}`,
       `- **Target Video Resolution**: ${resolutionText}`,
       `- **Aspect Ratios**: ${ratioText}${data.secondaryAspectRatio && data.secondaryAspectRatio !== 'None (Single ratio only)' ? ` (Secondary: ${data.secondaryAspectRatio})` : ''}`,
@@ -395,11 +426,12 @@
       '',
       '## Pacing, Captions, Audio Balance & Transitions',
       '',
-      `- **Shot Pacing & Framing Rules**: ${shotFramingText || '(Not specified)'}`,
-      `- **Spoken Line / Caption Timing & Title Callouts**: ${captionTimingText || '(Not specified)'}`,
-      `- **SFX & Music Balance**: ${sfxBalanceText || '(Not specified)'}`,
+      `- **Shot Pacing & Framing Rules**: ${shotFramingText}`,
+      `- **Spoken Line / Caption Timing & Title Callouts**: ${captionTimingText}`,
+      `- **Platform Formatting & Safe Margins**: ${formattingText}`,
+      sfxBalanceText ? `- **SFX & Music Balance**: ${sfxBalanceText}` : '- **SFX & Music Balance**: Keep speech cleanly intelligible forward over subtle music/SFX.',
       `- **Clip Audio Return Mode**: ${clipAudioModeText}`,
-      `- **Scene-to-Scene Transitions**: ${sceneTransitionText || '(Not specified)'}`,
+      `- **Scene-to-Scene Transitions**: ${sceneTransitionText || '(Clean cut on beat)'}`,
       '',
       '## Camera Movement & One-Move-Per-Shot Rule',
       '',
@@ -417,7 +449,10 @@
       '',
       '## Concept & Hook',
       '',
+      `- **Starting Mode**: ${data.step4SourceMode === 'script' ? 'I already have a script' : 'Start from a 1-line idea'}`,
+      scriptLockActive ? `- **Script Lock**: ${SCRIPT_LOCK_LINE}` : null,
       data.coreConcept ? `- **Core Concept**: ${data.coreConcept}` : null,
+      data.customHookStyle || data.hookStyle ? `- **Hook Style**: ${data.customHookStyle || data.hookStyle}` : null,
       data.openingHook ? `- **Opening Hook (First 3-5s)**: ${data.openingHook}` : null,
       data.closingCta ? `- **Closing / CTA**: ${data.closingCta}` : null,
       '',
@@ -441,7 +476,7 @@
       '',
       '- Use the scene scripts and `shots.csv` directly to film with a phone/camera, record voiceover, or edit in any video editor.',
       '- **Optional**: If you use Antigravity and Google Flow locally, extract this pack into your workspace folder and follow `03-flow-agent.md` and `04-antigravity.md`.',
-      '- Platform synthetic-media disclosure note: ' + (data.disclosureNotes || 'Disclose realistic AI visuals/voices where required by YouTube, Instagram, Facebook, and TikTok.'),
+      `- **Synthetic-Media & Honesty Rule (Auto)**: ${disclosureText}`,
       '',
       '---',
       'Created with Story Builder by Savvy Collectives — https://mystorybuilder.vercel.app'
@@ -615,9 +650,12 @@
       `- **Visual Style Lock**: ${styleLockSummary}`,
       `- **Character / Reference Sheet Lock**: ${charRefLockText || '(Not specified)'}`,
       `- **Recurring Prop / Location / Vehicle Continuity**: ${recurringContinuityText || '(Not specified)'}`,
-      `- **Shot Pacing & Framing Rules**: ${shotFramingText || '(Not specified)'}`,
+      `- **Shot Pacing & Framing Rules**: ${shotFramingText}`,
+      `- **Formatting & Safe Margins**: ${formattingText}`,
+      `- **Multi-Tool Workflow & Clip Safety Rule (Auto)**: ${BAKED_MULTI_TOOL_RULE}`,
+      scriptLockActive ? `- **Script Lock**: ${SCRIPT_LOCK_LINE}` : null,
       `- **Clip Audio Return Mode**: ${clipAudioModeText}`,
-      `- **Scene Transitions**: ${sceneTransitionText || '(Not specified)'}`,
+      `- **Scene Transitions**: ${sceneTransitionText || '(Clean cut on beat)'}`,
       `- **Voice & Delivery Baseline**: ${globalDeliverySummary}`,
       normalizedFlowNotes ? `- **Generation Notes**:\n${normalizedFlowNotes.split('\n').map((l) => `  - ${l}`).join('\n')}` : '',
       '',
@@ -640,12 +678,14 @@
       const sceneMd = [
         `# Scene ${sceneTag} — ${title}`,
         '',
+        scriptLockActive ? `- **Script Lock**: ${SCRIPT_LOCK_LINE}` : null,
         `- **Goal / Beat**: ${sceneGoal}`,
         `- **Location**: ${locRef} (${sceneLoc.name || 'Main Location'})`,
         `- **Estimated Duration**: ~${sceneDur}s (${alloc.count} shots)${isUgc ? ` | ~${wordBudget} spoken words (~3 words/sec)` : ''}`,
         `- **Platforms / Aspect / Resolution**: ${platformText} (${ratioText}, ${resolutionText})`,
-        `- **Shot Pacing & Framing**: ${shotFramingText || 'Vary shot sizes cleanly; keep opening cuts brisk and ending beat steady'}`,
-        `- **Caption & Title Timing**: ${captionTimingText || 'Use short readable caption chunks aligned with speech'}`,
+        `- **Shot Pacing & Framing**: ${shotFramingText}`,
+        `- **Caption & Title Timing**: ${captionTimingText}`,
+        `- **Safe Margins**: ${formattingText}`,
         `- **Voice & Delivery**: ${globalDeliverySummary}`,
         `- **Scene Delivery Cue**: ${sceneDelivery}`,
         `- **SFX & Music Balance**: ${sfxBalanceText || 'Keep speech clearly forward over subtle ambience'}`,
@@ -654,7 +694,7 @@
         '',
         '## Shots',
         ''
-      ];
+      ].filter((line) => line !== null);
 
       flowPromptBlocks.push(`## Scene ${sceneTag} (${sceneGoal})`);
       flowPromptBlocks.push('');
@@ -677,7 +717,10 @@
         const shotDelivery = [globalDeliverySummary, sceneDelivery !== globalDeliverySummary ? sceneDelivery : null]
           .filter(Boolean)
           .join(' — ');
-        const safeMarginNote = 'Keep eyes, product, and captions inside 9:16 center safe area.';
+        const safeMarginNote = [
+          isVerticalTarget ? 'Keep eyes, product, and captions inside 9:16 center safe area.' : 'Keep key subjects inside frame safe area.',
+          scriptLockActive ? 'SCRIPT LOCK: Keep dialogue/narration verbatim.' : ''
+        ].filter(Boolean).join(' | ');
         const shotCameraSpec = resolveShotCameraInstruction(shotNum - 1);
         const ref1Character = `${castRef} (${castObj.name || 'Subject'})`;
         const ref2Prop = String(castObj.refProp || '').trim();
@@ -782,14 +825,16 @@
       `- **Working Edits**: Edit trimmed copies inside \`work/\` using matched video and audio durations.`,
       `- **Voice & Delivery QA**: Verify voice type (${voiceGenderText}), tone, speed, emotional arc, and clean word-timing trims (${globalDeliverySummary}${deliveryLines.length ? ` | Cues: ${deliveryLines.join(' ')}` : ''}).`,
       `- **Camera Movement Rule**: ${cameraRuleText}`,
-      `- **Shot Pacing & Morph Check**: ${shotFramingText || 'Trim clip tails before any morphing or pose drift.'}`,
+      `- **Multi-Tool Workflow & Clip Safety Rule (Auto)**: ${BAKED_MULTI_TOOL_RULE}`,
+      scriptLockActive ? `- **Script Lock**: ${SCRIPT_LOCK_LINE}` : null,
+      `- **Shot Pacing & Morph Check**: ${shotFramingText}`,
       cartoonPresetObj && cartoonPresetObj.id !== 'none' ? `- **Cartoon Visual Style Preset**: ${cartoonPresetText}` : null,
       formulaObj && formulaObj.id !== 'none' ? `- **Reference Video Formula**: ${formulaText}` : null,
       `- **Pre-Video QA Gate & Credit-Saver Pass**: Approve the 4-panel Character Sheet (\`00-cast.md\`) and empty-set Location still (\`01-locations.md\`) before video credits; run a lower-cost draft/test pass (e.g., 360p/720p or 1 key establishing clip first when supported) to verify face, outfit, left/right accessories, doors, and lighting axis; regenerate ONLY failing stills or clips instead of downstream shots.`,
       `- **Clip Audio Mode**: ${clipAudioModeText}`,
       `- **SFX & Music Balance**: ${sfxBalanceText || 'Keep speech cleanly intelligible over music/SFX.'}`,
       `- **Branding & Music**: ${data.brandingMusicNotes || 'Omit music, watermark, and end card unless supplied.'}`,
-      `- **Formatting, Captions & Transitions**: ${[data.platformFormattingNotes, captionTimingText, sceneTransitionText].filter(Boolean).join(' | ') || 'Verify center safe margins for vertical feeds and legible captions.'}`,
+      `- **Formatting, Captions & Transitions**: ${[formattingText, captionTimingText, sceneTransitionText].filter(Boolean).join(' | ')}`,
       `- **Export Targets**: \`final/\` outputs formatted for ${platformText} (${ratioText}, ${resolutionText}).`,
       data.reviewNotes ? `\n## Additional Notes\n\n${data.reviewNotes}\n` : ''
     ].filter(Boolean).join('\n');

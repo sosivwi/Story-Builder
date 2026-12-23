@@ -278,15 +278,37 @@
       .filter(Boolean)
       .join(' - ');
 
+    const isSeries = data.projectType === 'Continuing series episode' || Boolean(String(data.seriesName || '').trim());
+    const scriptLockActive = data.step4SourceMode === 'script' && data.scriptLockVerbatim !== false;
+    const autoSlug = formatTextValue(data.packSlug, formatTextValue(data.title, 'Auto-generated from title'));
+    const isVerticalTarget = /9:16|Dual-ratio/i.test(primaryRatioText) || /\b(Instagram|Facebook|TikTok)\b/i.test(combinedPlatforms);
+    const formattingNotesPdf = [
+      String(data.platformFormattingNotes || '').trim(),
+      isVerticalTarget ? 'Keep subjects and captions centered inside 9:16 safe margins.' : ''
+    ].filter(Boolean).join(' ');
+    const captionTimingPdf = formatTextValue(
+      data.captionTimingNotes,
+      'Sync spoken lines to 2-4 word readable caption chunks and brief title callouts inside safe margins.'
+    );
+    const shotFramingPdf = formatTextValue(
+      data.shotFramingRules,
+      'Use brisk opening cuts (1.5-2.5s), vary shot sizes and angles across cuts, hold a steady final beat, and trim clip tails before morphing drift.'
+    );
+    const disclosurePdf = formatTextValue(
+      data.disclosureNotes,
+      'Enable YouTube altered/synthetic content and Meta AI info disclosures where realistic AI visuals or voices are used; keep claims accurate.'
+    );
+
     const sections = [
       {
         title: '1. Project Type & Series Continuity',
         items: [
           { q: 'Project Type', a: projectTypeText },
-          { q: 'Pack Folder Slug', a: formatTextValue(data.packSlug) },
-          { q: 'Series Name', a: formatTextValue(data.seriesName, '(Standalone / N/A)') },
-          { q: 'Episode Number / Label', a: formatTextValue(data.episodeLabel, '(N/A)') },
-          { q: 'Prior Series Continuity Notes', a: formatTextValue(data.continuityNotes, '(New standalone project)') }
+          { q: 'Pack Folder Slug', a: autoSlug },
+          ...(data.seriesName ? [{ q: 'Series Name', a: String(data.seriesName).trim() }] : []),
+          ...(data.episodeLabel ? [{ q: 'Episode Number / Label', a: String(data.episodeLabel).trim() }] : []),
+          ...(isSeries ? [{ q: 'Series Continuity (Auto)', a: 'Reuse existing cast, voice profiles, locations, lighting style, and established tone across episodes.' }] : []),
+          ...(data.continuityNotes ? [{ q: 'Prior Series Continuity Notes', a: String(data.continuityNotes).trim() }] : [])
         ]
       }
     ];
@@ -310,12 +332,13 @@
         title: '2. Target Platforms, Format & Aspect Ratios',
         items: [
           { q: 'Target Platforms', a: combinedPlatforms },
-          { q: 'Target Placements & Formats', a: placements },
           { q: 'Target Video Resolution', a: formatTextValue(data.outputResolution, '1080p') },
           { q: 'Primary Aspect Ratio', a: primaryRatioText },
-          { q: 'Secondary / Adapted Aspect Ratio', a: formatTextValue(data.secondaryAspectRatio, '(Single aspect ratio only)') },
-          { q: 'Vertical Safe-Framing & Captions Notes', a: formatTextValue(data.platformFormattingNotes) },
-          { q: 'Spoken Line, Caption Timing & Title Callouts', a: formatTextValue(data.captionTimingNotes) }
+          ...(data.secondaryAspectRatio && data.secondaryAspectRatio !== 'None (Single ratio only)'
+            ? [{ q: 'Secondary / Adapted Aspect Ratio', a: String(data.secondaryAspectRatio).trim() }]
+            : []),
+          { q: 'Vertical Safe-Framing & Captions (Auto)', a: formattingNotesPdf },
+          { q: 'Spoken Line & Caption Timing (Auto)', a: captionTimingPdf }
         ]
       },
       {
@@ -344,8 +367,8 @@
             { q: 'Estimated Scene Count', a: formatTextValue(data.sceneCount) },
             { q: 'Calculated Clip / Shot Count', a: plan ? `${effectiveShots} clips (${plan.rangeLabel}, <= ${maxClipSec}s ceiling · ${totalSec}s total)` : String(effectiveShots) },
             { q: 'Per-Clip Duration Breakdown', a: plan ? plan.breakdown : formatTextValue(data.clipDurationBreakdown) },
-            { q: 'Hook Timing & Pacing Notes', a: formatTextValue(data.pacingNotes) },
-            { q: 'Shot Pacing & Framing Rules', a: formatTextValue(data.shotFramingRules) },
+            ...(data.pacingNotes ? [{ q: 'Pacing Feel Notes', a: String(data.pacingNotes).trim() }] : []),
+            { q: 'Shot Pacing & Framing Rules (Auto)', a: shotFramingPdf },
             { q: 'Target vs. Assembled Duration Rule', a: `Treat ${maxClipSec}s strictly as an upper ceiling per clip (shorter clips encouraged for pacing), keep every generated clip <= ${maxClipSec}s, and ensure total assembled runtime matches ${totalSec}s instead of falling short.` }
           ];
         })()
@@ -353,15 +376,18 @@
       {
         title: '4. Topic, Concept & Outline Notes',
         items: [
-          { q: 'Planning Mode', a: data.outlineMode === 'manual' ? "I'll fill in the details (Manual)" : 'Write the outline for me (Auto-fill, editable)' },
+          { q: 'Starting Point', a: data.step4SourceMode === 'script' ? 'I already have a script' : 'Start from a 1-line idea' },
+          ...(scriptLockActive ? [{ q: 'Script Lock', a: "SCRIPT LOCK: Keep the user's dialogue/narration verbatim — do not rewrite or paraphrase lines." }] : []),
           { q: 'Topic Pillar / Niche', a: topicPillarText },
-          { q: '1-Line Rough Idea', a: formatTextValue(data.roughIdea, '(Selected from preset or manual)') },
-          { q: 'Hook Style', a: hookStyleText },
+          ...(data.roughIdea ? [{ q: '1-Line Rough Idea', a: String(data.roughIdea).trim() }] : []),
+          ...(data.customHookStyle || (data.hookStyle && !['Auto hook matched to topic', 'Question / Curiosity'].includes(data.hookStyle))
+            ? [{ q: 'Hook Style', a: hookStyleText }]
+            : []),
           { q: 'Working Video Title', a: formatTextValue(data.title) },
-          { q: 'Core Topic & Viewer Takeaway', a: formatTextValue(data.coreConcept) },
-          { q: 'Opening Hook (First 3-5 Seconds)', a: formatTextValue(data.openingHook) },
-          { q: 'Scene-by-Scene Outline & Key Beats', a: formatTextValue(data.outlineNotes) },
-          { q: 'Closing Summary & Call to Action', a: formatTextValue(data.closingCta) }
+          ...(data.coreConcept ? [{ q: 'Core Topic & Viewer Takeaway', a: String(data.coreConcept).trim() }] : []),
+          ...(data.openingHook ? [{ q: 'Opening Hook (First 3-5 Seconds)', a: String(data.openingHook).trim() }] : []),
+          { q: data.step4SourceMode === 'script' ? 'Script (Pasted)' : 'Scene-by-Scene Outline & Key Beats', a: formatTextValue(data.outlineNotes) },
+          ...(data.closingCta ? [{ q: 'Closing Summary & Call to Action', a: String(data.closingCta).trim() }] : [])
         ]
       },
       {
@@ -373,7 +399,7 @@
               ? data.channelGuardrails.join(', ')
               : (data.wellnessGuardrails === true ? 'Health & Wellness' : 'None / Custom Only')
           },
-          { q: 'Custom Channel Rules', a: formatTextValue(data.customRules) },
+          ...(data.customRules ? [{ q: 'Custom Channel Rules', a: String(data.customRules).trim() }] : []),
           {
             q: 'Cartoon Visual Style Preset',
             a: data.cartoonStylePreset === 'ink-cartoon-shorts'
@@ -393,14 +419,12 @@
               })()
             }]
             : []),
-          { q: 'Selected Visual Style Presets', a: formatTextValue(data.visualPresets, '(None selected)') },
           { q: 'Art / Animation Medium', a: formatTextValue(data.visualMedium) },
-          { q: 'Line, Color, Lighting & Shadow Rules', a: formatTextValue(data.visualColorLighting) },
-          { q: 'Visual Integrity Guardrails', a: formatTextValue(data.visualGuardrails, '(None selected)') },
-          { q: 'Visual Variety & Graphic Elements Plan', a: formatTextValue(data.visualVarietyPlan) },
+          { q: 'Visual Integrity Guardrails (Auto)', a: Array.isArray(data.visualGuardrails) && data.visualGuardrails.length ? data.visualGuardrails.join(', ') : 'No unrequested baked-in text, No watermarks or corner badges, Avoid limb/prop morphing drift' },
+          ...(data.visualColorLighting ? [{ q: 'Extra Visual / Lighting Notes', a: String(data.visualColorLighting).trim() }] : []),
           { q: 'Music, Watermark & End Card Request', a: formatTextValue(data.brandingMusicNotes, 'None requested (omit unrequested music/watermark/end card)') },
-          { q: 'SFX & Music Balance', a: formatTextValue(data.sfxMusicBalance) },
-          { q: 'Synthetic-Media Disclosure & Accuracy Notes', a: formatTextValue(data.disclosureNotes) }
+          ...(data.sfxMusicBalance ? [{ q: 'SFX & Music Balance', a: String(data.sfxMusicBalance).trim() }] : []),
+          { q: 'Synthetic-Media Disclosure & Accuracy (Auto)', a: disclosurePdf }
         ]
       },
       {
@@ -429,7 +453,7 @@
         ]
       },
       {
-        title: '9. Production Notes & Optional Handoff',
+        title: '9. Camera Movements & Production Notes',
         items: [
           { q: 'One-Move-Per-Shot Camera Rule', a: data.oneMovePerShotRule === false ? 'Disabled (combined camera moves allowed)' : 'Enabled (1 camera movement per shot; keep camera motion separate from scene/subject description)' },
           {
@@ -443,9 +467,9 @@
           },
           { q: 'Clip Audio Return Mode', a: formatTextValue(data.clipAudioMode, 'With audio (dialogue / ambient SFX)') },
           { q: 'Scene-to-Scene Transition Notes', a: formatTextValue(data.sceneTransitionNotes) },
-          { q: '3-Slot Reference & Pre-Video QA Gate', a: 'Slots: Ref 1 = Character Sheet, Ref 2 = Hero Prop (when populated), Ref 3 = Location Sheet. Approve 4-panel character & empty-set location stills first; draft-pass key beats before spending full video credits.' },
-          { q: 'Flow Credit / Reference Notes', a: formatTextValue(data.flowNotes) },
-          { q: 'Additional Pack / Revision Notes', a: formatTextValue(data.reviewNotes) },
+          { q: 'Multi-Tool Workflow & Clip Safety (Auto)', a: 'Generate one scene at a time in your chosen tool (Google Flow, Higgsfield, Kling, Runway, Seedance, etc.), match aspect ratio & Ref 1->2->3 order, keep clips/ originals untouched, trim in work/ before morphing drift, and run full A/V QA.' },
+          ...(data.flowNotes ? [{ q: 'Legacy Generation Notes', a: String(data.flowNotes).trim() }] : []),
+          { q: 'Production or Revision Notes', a: formatTextValue(data.reviewNotes) },
           { q: 'Submission ID & Timestamp', a: `${formatTextValue(data.id, 'Standalone export')} | ${formatTextValue(data.updatedAt || new Date().toISOString())}` }
         ]
       }
