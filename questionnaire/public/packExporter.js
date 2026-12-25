@@ -235,6 +235,7 @@
     const castList = Array.isArray(data.cast) && data.cast.length
       ? data.cast
       : [{ name: 'Lead Subject', subjectType: 'Presenter', appearance: 'Everyday framing', wardrobe: 'Casual', voice: 'Natural tone' }];
+    const isMultiChar = castList.length >= 2;
     const locationsList = Array.isArray(data.locations) && data.locations.length
       ? data.locations
       : [{ name: 'Main Location', environment: 'Everyday setting', lighting: 'Natural light', paletteProps: 'Clean background', continuityNotes: 'Keep framing consistent' }];
@@ -379,6 +380,86 @@
     const styleLockSummary = [visualMediumText, visualColorText, `Guardrails: ${visualGuardrailText}`]
       .filter(Boolean)
       .join(' | ');
+
+    function stripHex(str) {
+      return String(str || '')
+        .replace(/#[0-9a-f]{3,8}\b/gi, '')
+        .replace(/\(\s*\)/g, '')
+        .replace(/\s{2,}/g, ' ')
+        .trim();
+    }
+
+    function escapeTableCell(str) {
+      return String(str || '').replace(/\|/g, '/').replace(/\r?\n/g, '; ').trim();
+    }
+
+    function getScreenSideForCast(idx, total) {
+      if (total <= 1) return 'Center frame';
+      if (total === 2) return idx === 0 ? 'Camera-left' : 'Camera-right';
+      const slots = ['Far left', 'Center-left', 'Center-right', 'Far right'];
+      return slots[idx % slots.length];
+    }
+
+    function getGazeForScreenSide(side) {
+      if (/left/i.test(side)) return 'Looking camera-right toward scene partner';
+      if (/right/i.test(side)) return 'Looking camera-left toward scene partner';
+      return 'Natural conversational eyeline';
+    }
+
+    function resolveCastVerbatimAnchor(c, idx) {
+      const explicit = String((c && c.verbatimAnchor) || '').trim();
+      if (explicit) return explicit;
+      if (genLib && typeof genLib.buildVerbatimAnchor === 'function') {
+        const built = String(genLib.buildVerbatimAnchor(c) || '').trim();
+        if (built) return built;
+      }
+      const name = stripHex((c && c.name) || '') || `Subject ${idx + 1}`;
+      const bits = [
+        stripHex((c && c.fixedLookMarkers) || (c && c.appearance) || ''),
+        stripHex((c && c.outfitLeftRight) || (c && c.wardrobeLayers) || (c && c.wardrobe) || '')
+      ].filter(Boolean);
+      return bits.length ? `${name}: ${bits.join(', ')}.` : `${name}: maintain exact locked visual appearance and silhouette.`;
+    }
+
+    function resolveCastContrastNote(c) {
+      const details = [
+        c && c.appearance,
+        c && c.fixedLookMarkers,
+        c && c.outfitLeftRight,
+        c && c.wardrobeLayers,
+        c && c.wardrobe
+      ].map((v) => String(v || '').trim()).filter(Boolean);
+      const summary = details.slice(0, 2).join('; ');
+      return summary
+        ? `${summary} — keep silhouettes and dominant colors/materials clearly distinct from co-stars`
+        : 'Assign distinct silhouette, height, and dominant outfit color/material separate from co-stars';
+    }
+
+    const castProfiles = castList.map((c, idx) => {
+      const id = `CAST_${String(idx + 1).padStart(2, '0')}`;
+      const name = String((c && c.name) || '').trim() || `Subject ${idx + 1}`;
+      const side = getScreenSideForCast(idx, castList.length);
+      const gaze = getGazeForScreenSide(side);
+      const anchor = resolveCastVerbatimAnchor(c, idx);
+      const contrastNote = resolveCastContrastNote(c);
+      return { idx, id, name, side, gaze, anchor, contrastNote, raw: c || {} };
+    });
+
+    function buildCompositeCastPrompt(charA, charB) {
+      const descA = stripHex(charA.anchor || charA.name);
+      const descB = stripHex(charB.anchor || charB.name);
+      return `Single wide 16:9 2-up composite studio reference sheet combining approved solo sheets of ${charA.id} (${stripHex(charA.name)}) positioned camera-left (${descA}) and ${charB.id} (${stripHex(charB.name)}) positioned camera-right (${descB}), rendered in ${stripHex(visualStyleContext)}. Solid seamless neutral medium-gray studio backdrop, flat even studio lighting, aligned head/foot baselines across both characters, subtle floor contact shadow under feet only. Preserve each character's exact silhouette and distinct outfit contrast without feature bleed. Zero baked-in text, labels, numbers, logos, or hex swatches.`;
+    }
+
+    function buildGroupStartFramePrompt(locObj, locId, charsInScene) {
+      const locName = stripHex((locObj && locObj.name) || '') || 'Main Location';
+      const locEnv = stripHex((locObj && locObj.environment) || '') || 'locked permanent set';
+      const locLight = stripHex([locObj && locObj.lighting, locObj && locObj.lightingTimeNotes].filter(Boolean).join('; ')) || 'consistent scene lighting';
+      const passLines = charsInScene.map((cp, pIdx) => (
+        `Pass ${pIdx + 1}: Add approved ${cp.id} (${stripHex(cp.name)}) at ${cp.side} (${cp.gaze}), matching ${locLight}, locking exact look (${stripHex(cp.anchor)}).`
+      ));
+      return `Start from the approved uninhabited empty-set ${locId} (${locName}: ${locEnv}; ${locLight}) still rendered in ${stripHex(visualStyleContext)}. Add each approved solo character reference one pass at a time without altering earlier characters or set geometry — ${passLines.join(' ')} Once this 1 group start-frame still is approved cleanly with zero character bleed, animate via Image-to-Video / Frames-to-Video rather than overloading video reference slots. Zero baked-in text, watermarks, or extra unprompted people.`;
+    }
 
     const files = [];
     const prefix = `${folderSlug}-pack`;
@@ -564,6 +645,27 @@
       castLines.push('- [ ] **Flow Upload Note**: Approve this 4-panel sheet before spending video credits (you can optionally crop or generate clean single-angle stills if a tight shot needs one).');
       castLines.push('');
     });
+
+    if (isMultiChar) {
+      castLines.push('## Multi-Character Lock Mode (Solo-First & Anti-Bleed)');
+      castLines.push('');
+      castLines.push('- **Solo-First Gate**: Generate and approve each character\'s individual 4-panel medium-gray turnaround sheet BEFORE creating any shared shot, composite sheet, group start-frame, or multi-character clip.');
+      castLines.push('');
+      castLines.push('### Multi-Character Contrast & Anti-Bleed Table');
+      castLines.push('');
+      castLines.push('| Name / ID | Assigned Screen Side | Default Gaze Direction | Distinct Look / Outfit Contrast Note |');
+      castLines.push('| --- | --- | --- | --- |');
+      castProfiles.forEach((cp) => {
+        castLines.push(`| ${escapeTableCell(`${cp.id} (${cp.name})`)} | ${escapeTableCell(cp.side)} | ${escapeTableCell(cp.gaze)} | ${escapeTableCell(cp.contrastNote)} |`);
+      });
+      castLines.push('');
+      castLines.push('### 2-Up Composite Cast Sheet Prompt (Save Reference Slots on Shared Shots)');
+      castLines.push(`Combine 2 already-approved solo references (${castProfiles[0].id} + ${castProfiles[1].id}${castProfiles.length > 2 ? ', or any active pair in shared 2-character shots' : ''}) side by side to keep Character Slot 1 down to 1 image when adding a hero prop + location.`);
+      castLines.push('```text');
+      castLines.push(buildCompositeCastPrompt(castProfiles[0], castProfiles[1]));
+      castLines.push('```');
+      castLines.push('');
+    }
     files.push({ path: `${prefix}/00-cast.md`, content: castLines.join('\n') });
 
     // 3. 01-locations.md
@@ -622,6 +724,18 @@
       locLines.push('- [ ] **Lighting & 180-Degree Axis Locked**: Primary light side and shadow direction remain consistent across all cuts (do not flip doors or windows mid-scene).');
       locLines.push('- [ ] **Exclusions Verified**: No extra doors/windows, no moved fixed structures, and no garbled signage/text.');
       locLines.push('');
+      if (isMultiChar) {
+        locLines.push(`### ${id} — Group Start-Frame Image Prompt (Multi-Character)`);
+        locLines.push('```text');
+        locLines.push(buildGroupStartFramePrompt(l, id, castProfiles));
+        locLines.push('```');
+        locLines.push('');
+        locLines.push(`### ${id} — Shared-Shot Staging Rules`);
+        locLines.push('- **Shot Progression & Speaker Cap**: Start with 1 wide group establishing shot (gentle camera motion), then cut to single close-ups or over-the-shoulder dialogue cuts with **one speaker per clip**.');
+        locLines.push('- **Fixed Positions & Gaze**: Keep each character locked to their assigned screen side and facing opposite side toward their scene partner across every cut.');
+        locLines.push('- **Reference Slot Cap**: On shared shots with 3+ characters (or 2 characters + hero prop + location), build this Group Start-Frame or use the 2-up Composite Cast Sheet so tools with a 3-reference cap stay clean via Image-to-Video / Frames-to-Video.');
+        locLines.push('');
+      }
     });
     files.push({ path: `${prefix}/01-locations.md`, content: locLines.join('\n') });
 
@@ -692,6 +806,12 @@
         `- **Clip Audio Mode**: ${clipAudioModeText}`,
         `- **Scene Transitions**: ${sceneTransitionText || 'Clean straight cut on beat'}`,
         '',
+        isMultiChar ? `## Shared-Shot Staging & Group Start-Frame Prompt (Scene ${sceneTag})` : null,
+        isMultiChar ? `- **Progression Rule**: Establish 1 wide group shot (gentle motion) first -> cut to single close-ups or over-the-shoulder dialogue shots (**one speaker per clip**).` : null,
+        isMultiChar ? `- **Screen Side & Gaze Locks**: ${castProfiles.map((cp) => `${cp.id} (${cp.name}) = ${cp.side}, ${cp.gaze}`).join(' | ')}` : null,
+        isMultiChar ? `- **Reference Slot Mapping (${castList.length >= 3 ? '3+ Cast Group Cap' : 'Shared 2-Cast Options'})**: ${castList.length >= 3 ? `Map reference image 1 = GROUP_START_FRAME (${castProfiles.map((cp) => cp.name).join('+')}) and animate via Image-to-Video; keep ${locRef} (${sceneLoc.name || 'Location'}) geometry consistent.` : `Use reference image 1 (${castProfiles[0].id} (${castProfiles[0].name})), reference image 2 (${castProfiles[1].id} (${castProfiles[1].name})), reference image 3 (${locRef} (${sceneLoc.name || 'Location'})); if adding a hero prop, swap reference image 1 to COMPOSITE_SHEET (${castProfiles[0].name}+${castProfiles[1].name}) so hero prop fits in reference image 2 and location in reference image 3.`}` : null,
+        isMultiChar ? `- **Verbatim Character Anchors (Paste Word-for-Word)**:\n${castProfiles.map((cp) => `  - ${cp.id} (${cp.name}): ${cp.anchor}`).join('\n')}` : null,
+        isMultiChar ? '\n```text\n' + buildGroupStartFramePrompt(sceneLoc, locRef, castProfiles) + '\n```\n' : null,
         '## Shots',
         ''
       ].filter((line) => line !== null);
@@ -703,17 +823,32 @@
         const shotId = `S${sceneTag}-${String(shotNum).padStart(3, '0')}`;
         const clipName = `CLIP ${String(shotNum).padStart(3, '0')}`;
         const shotDur = shotDurations[shotNum - 1] || 5;
-        const castIdx = (shotNum - 1) % castList.length;
-        const castObj = castList[castIdx];
-        const castRef = `CAST_${String(castIdx + 1).padStart(2, '0')}`;
-        const visualBase = isUgc
-          ? `Handheld phone framing in ${sceneLoc.name || 'everyday room'} featuring ${castObj.name || 'creator'} (${castObj.appearance || 'natural angle'}).`
-          : `${castObj.name || 'Subject'} in ${sceneLoc.name || 'setting'} (${sceneLoc.lighting || 'natural light'}). ${sceneGoal}`;
+        const posInScene = shotNum - alloc.start;
+        const isSharedShot = isMultiChar && (
+          castList.length >= 3
+            ? posInScene === 0
+            : (alloc.count >= 3 ? posInScene === 0 : (allocs.length >= 2 ? (idx > 0 && posInScene === 0) : posInScene === 0))
+        );
+        const soloIdx = isMultiChar && castList.length >= 3
+          ? Math.max(0, shotNum - 2) % castList.length
+          : (shotNum - 1) % castList.length;
+        const shotProfiles = isSharedShot ? castProfiles : [castProfiles[soloIdx]];
+        const castObj = shotProfiles[0].raw;
+        const castRef = shotProfiles.map((cp) => cp.id).join('+');
+        const castDisplayLabel = shotProfiles.map((cp) => `${cp.id} (${cp.name})`).join(' & ');
+        const combinedProp = shotProfiles.map((cp) => String(cp.raw.refProp || '').trim()).find(Boolean) || '';
+        const visualBase = isSharedShot
+          ? `Wide shared ${shotProfiles.length}-character shot in ${sceneLoc.name || 'setting'} (${sceneLoc.lighting || 'natural light'}) with ${shotProfiles.map((cp) => `${cp.name} [${cp.side}]`).join(', ')}. ${sceneGoal}`
+          : (isUgc
+            ? `Handheld phone framing in ${sceneLoc.name || 'everyday room'} featuring ${castObj.name || 'creator'} (${castObj.appearance || 'natural angle'}).`
+            : `${castObj.name || 'Subject'} in ${sceneLoc.name || 'setting'} (${sceneLoc.lighting || 'natural light'}). ${sceneGoal}`);
         const spokenPlaceholder = idx === 0 && shotNum === alloc.start && data.openingHook
           ? data.openingHook
           : (isUgc
             ? `[Spoken voice-note beat ~${Math.round(shotDur * 3)} words: stay strictly on supplied facts]`
-            : `[Action / voiceover beat for ${shotId}]`);
+            : (isSharedShot
+              ? `[Shared establishing / single-speaker beat for ${shotId} — max 1 speaker]`
+              : `[Action / voiceover beat for ${shotId}]`));
         const shotDelivery = [globalDeliverySummary, sceneDelivery !== globalDeliverySummary ? sceneDelivery : null]
           .filter(Boolean)
           .join(' — ');
@@ -722,18 +857,50 @@
           scriptLockActive ? 'SCRIPT LOCK: Keep dialogue/narration verbatim.' : ''
         ].filter(Boolean).join(' | ');
         const shotCameraSpec = resolveShotCameraInstruction(shotNum - 1);
-        const ref1Character = `${castRef} (${castObj.name || 'Subject'})`;
-        const ref2Prop = String(castObj.refProp || '').trim();
+        const charNamesJoined = shotProfiles.map((cp) => cp.name).join('+');
         const ref3Location = `${locRef} (${sceneLoc.name || 'Location'})`;
-        const refSlotLabelParts = [`reference image 1 (${ref1Character})`];
-        if (ref2Prop) refSlotLabelParts.push(`reference image 2 (${ref2Prop})`);
-        refSlotLabelParts.push(`reference image 3 (${ref3Location})`);
+        let ref1Character = `${shotProfiles[0].id} (${shotProfiles[0].name})`;
+        let ref2Prop = combinedProp;
+        let refSlotLabelParts;
+
+        if (shotProfiles.length >= 3) {
+          ref1Character = `GROUP_START_FRAME (${charNamesJoined})`;
+          refSlotLabelParts = [`reference image 1 (${ref1Character}) [Image-to-Video from approved group still]`];
+          if (ref2Prop) refSlotLabelParts.push(`reference image 2 (${ref2Prop})`);
+          refSlotLabelParts.push(`reference image ${ref2Prop ? 3 : 2} (${ref3Location})`);
+        } else if (shotProfiles.length === 2) {
+          if (combinedProp) {
+            ref1Character = `COMPOSITE_SHEET (${charNamesJoined})`;
+            refSlotLabelParts = [
+              `reference image 1 (${ref1Character})`,
+              `reference image 2 (${ref2Prop})`,
+              `reference image 3 (${ref3Location})`
+            ];
+          } else {
+            ref2Prop = `${shotProfiles[1].id} (${shotProfiles[1].name})`;
+            refSlotLabelParts = [
+              `reference image 1 (${ref1Character})`,
+              `reference image 2 (${ref2Prop})`,
+              `reference image 3 (${ref3Location})`
+            ];
+          }
+        } else {
+          refSlotLabelParts = [`reference image 1 (${ref1Character})`];
+          if (ref2Prop) refSlotLabelParts.push(`reference image 2 (${ref2Prop})`);
+          refSlotLabelParts.push(`reference image 3 (${ref3Location})`);
+        }
         const refSlotPromptText = `Use ${refSlotLabelParts.join(', ')}.`;
-        const verbatimAnchorText = String(
-          castObj.verbatimAnchor || (genLib && typeof genLib.buildVerbatimAnchor === 'function' ? genLib.buildVerbatimAnchor(castObj) : '')
-        ).trim();
-        const sceneStateClause = String(castObj.sceneState || '').trim();
-        const negLockClause = [castObj.avoidCastDrift, castObj.doNotChangeLock].map((v) => String(v || '').trim()).filter(Boolean).join('; ');
+        const combinedVerbatimAnchors = shotProfiles.map((cp) => cp.anchor).filter(Boolean).join(' | ');
+        const verbatimAnchorText = combinedVerbatimAnchors;
+        const sceneStateClause = shotProfiles.map((cp) => String(cp.raw.sceneState || '').trim()).filter(Boolean).join('; ');
+        const negLockClause = shotProfiles
+          .flatMap((cp) => [cp.raw.avoidCastDrift, cp.raw.doNotChangeLock])
+          .map((v) => String(v || '').trim())
+          .filter(Boolean)
+          .join('; ');
+        const screenSideDirective = isSharedShot
+          ? `Screen Sides & Gaze: ${shotProfiles.map((cp) => `${cp.name} ${cp.side} (${cp.gaze})`).join('; ')}; one speaker per clip.`
+          : '';
         const locAxisClause = [
           sceneLoc.layoutLandmarks,
           sceneLoc.lightingTimeNotes,
@@ -745,6 +912,7 @@
           refSlotPromptText,
           verbatimAnchorText ? `Character Lock (Verbatim): ${verbatimAnchorText}` : '',
           visualBase,
+          screenSideDirective,
           sceneStateClause ? `Scene State: ${sceneStateClause}.` : '',
           locAxisClause ? `Environment Lock: ${locAxisClause}.` : '',
           negLockClause ? `Negative Lock: ${negLockClause}.` : '',
@@ -753,9 +921,12 @@
         ].filter(Boolean).join(' ');
 
         sceneMd.push(`### ${shotId} (${clipName})`);
-        sceneMd.push(`- **Cast / Subject**: ${castRef} (${castObj.name || 'Subject'})`);
+        sceneMd.push(`- **Cast / Subject**: ${castDisplayLabel}`);
         sceneMd.push(`- **3-Slot Reference Mapping**: ${refSlotPromptText}`);
-        if (verbatimAnchorText) sceneMd.push(`- **Verbatim Anchor String**: ${verbatimAnchorText}`);
+        if (isSharedShot) {
+          sceneMd.push(`- **Screen Sides, Gaze & Speaker Cap**: ${screenSideDirective}`);
+        }
+        if (verbatimAnchorText) sceneMd.push(`- **Verbatim Anchor String${shotProfiles.length > 1 ? 's' : ''}**: ${verbatimAnchorText}`);
         sceneMd.push(`- **Scene / Subject Description**: ${promptBody}`);
         sceneMd.push(`- **Camera Movement (Separate from Scene)**: ${shotCameraSpec}`);
         sceneMd.push(`- **Audio / Spoken Beat**: ${spokenPlaceholder}`);
@@ -766,7 +937,8 @@
         flowPromptBlocks.push(`- **Aspect Ratio**: ${ratioText}`);
         flowPromptBlocks.push(`- **Resolution**: ${resolutionText}`);
         flowPromptBlocks.push(`- **References (3-Slot Mapping)**: ${refSlotPromptText}`);
-        if (verbatimAnchorText) flowPromptBlocks.push(`- **Verbatim Anchor String**: ${verbatimAnchorText}`);
+        if (isSharedShot) flowPromptBlocks.push(`- **Shared-Shot Staging**: ${screenSideDirective}`);
+        if (verbatimAnchorText) flowPromptBlocks.push(`- **Verbatim Anchor String${shotProfiles.length > 1 ? 's' : ''}**: ${verbatimAnchorText}`);
         flowPromptBlocks.push(`- **Audio Return**: ${clipAudioModeText}`);
         flowPromptBlocks.push(`- **Voice & Delivery**: [${voiceGenderText}] ${shotDelivery}`);
         flowPromptBlocks.push(`- **Scene / Subject**: ${promptBody}`);
@@ -810,6 +982,18 @@
       files.push({ path: `${prefix}/02-scene-${sceneTag}.md`, content: sceneMd.join('\n') });
     });
 
+    const multiCharWorkflowMd = [
+      '',
+      '## Multi-Character Lock Workflow (2+ Cast Active)',
+      '1. **Solo Sheets & Empty Set First**: Approve each individual 4-panel medium-gray character sheet (`00-cast.md`) and empty-set location still (`01-locations.md`) before generating any shared still or video clip.',
+      '2. **Stay Within Reference Slot Caps**: Build a Group Start-Frame still (adding approved solo characters one pass at a time onto the empty location) or 2-up Composite Cast Sheet to stay within 3-slot tools (such as Google Flow / Veo 3.1 or Runway). Higher-slot tools (such as Kling 3.0 Omni or Seedance) can bind more solo refs directly only if outfits remain high-contrast and prompts stay short.',
+      '3. **Wide Once -> Singles / OTS**: Run 1 wide group establishing shot (gentle motion), then cut to single close-ups or over-the-shoulder shots with **one speaker per clip** and locked left/right screen sides and gaze directions.'
+    ];
+
+    if (isMultiChar) {
+      flowPromptBlocks.push(...multiCharWorkflowMd);
+    }
+
     files.push({ path: `${prefix}/shots.csv`, content: csvRows.join('\n') + '\n' });
     files.push({ path: `${prefix}/03-flow-agent.md`, content: flowPromptBlocks.join('\n') });
 
@@ -836,6 +1020,7 @@
       `- **Branding & Music**: ${data.brandingMusicNotes || 'Omit music, watermark, and end card unless supplied.'}`,
       `- **Formatting, Captions & Transitions**: ${[formattingText, captionTimingText, sceneTransitionText].filter(Boolean).join(' | ')}`,
       `- **Export Targets**: \`final/\` outputs formatted for ${platformText} (${ratioText}, ${resolutionText}).`,
+      isMultiChar ? multiCharWorkflowMd.join('\n') : '',
       data.reviewNotes ? `\n## Additional Notes\n\n${data.reviewNotes}\n` : ''
     ].filter(Boolean).join('\n');
     files.push({ path: `${prefix}/04-antigravity.md`, content: assemblyMd });
