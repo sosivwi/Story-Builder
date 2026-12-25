@@ -1319,8 +1319,28 @@
     updateSaveIndicator('Outline auto-filled locally', false);
   }
 
+  function updateMultiCharIndicators() {
+    const castCount = Array.isArray(state.cast) ? state.cast.length : 0;
+    const isMulti = castCount >= 2;
+
+    const statusBanner = document.getElementById('multiCharStatusBanner');
+    if (statusBanner) {
+      statusBanner.classList.toggle('is-active', isMulti);
+      statusBanner.classList.toggle('is-muted', !isMulti);
+      statusBanner.textContent = isMulti
+        ? `Multi-Character Lock active (${castCount} cast) — your .zip pack auto-adds a Contrast Table, 2-up Composite sheet prompt, Group Start-Frame prompt, and wide-to-tight staging.`
+        : 'Tip: Add 2+ characters to auto-enable Multi-Character Lock Mode in your .zip export.';
+    }
+
+    const reviewBadge = document.getElementById('reviewMultiCharBadge');
+    if (reviewBadge) {
+      reviewBadge.hidden = !isMulti;
+    }
+  }
+
   function renderCastList() {
     castListEl.innerHTML = '';
+    updateMultiCharIndicators();
     state.cast.forEach((item, index) => {
       const block = document.createElement('div');
       block.className = 'repeater-item';
@@ -1675,6 +1695,7 @@
   }
 
   function renderReviewSection() {
+    updateMultiCharIndicators();
     const projectTypeDisplay = [state.projectType, state.customProjectType].filter((v) => String(v || '').trim()).join(' | ');
     const platformsDisplay = [...state.platforms, state.customPlatform].filter((v) => String(v || '').trim()).join(', ');
     const ratioDisplay = [state.primaryAspectRatio, state.customAspectRatio].filter((v) => String(v || '').trim()).join(' | ');

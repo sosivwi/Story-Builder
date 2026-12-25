@@ -978,6 +978,22 @@
             </div>
           </div>
 
+          <div class="multi-char-status is-muted" id="multiCharStatusBanner" role="status" aria-live="polite">
+            Tip: Add 2+ characters to auto-enable Multi-Character Lock Mode in your .zip export.
+          </div>
+
+          <details class="advanced-details multi-char-guide" id="multiCharQuickGuide">
+            <summary>How to lock 2–4 characters (quick guide)</summary>
+            <div class="advanced-body">
+              <ol class="multi-char-steps">
+                <li>Approve each solo 4-panel gray turnaround sheet first.</li>
+                <li>For 3–4 cast or 3-slot tools (e.g., Flow / Runway), animate one Group Start-Frame still or use a 2-up Composite sheet instead of stacking extra ref slots.</li>
+                <li>Keep outfits/silhouettes high-contrast and lock each character to a fixed left/right screen side.</li>
+                <li>Establish wide once, then cut to single/OTS clips with one speaker per clip and verbatim anchor text.</li>
+              </ol>
+            </div>
+          </details>
+
           <div class="field-group">
             <label class="field-label">Quick-add subject</label>
             <div class="chip-group" id="castPresetBar"></div>
@@ -1127,6 +1143,9 @@
               <h3>Ready to export your video plan</h3>
               <p id="handoffInstruction">
                 Download a PDF summary, a complete Pack (.zip) with scripts and shots.csv, or a JSON draft—works standalone in your browser.
+              </p>
+              <p class="export-multichar-badge" id="reviewMultiCharBadge" hidden>
+                Multi-Character Lock included — check 00-cast.md, 01-locations.md &amp; shots.csv inside your .zip.
               </p>
             </div>
             <div class="handoff-actions">

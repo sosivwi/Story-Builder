@@ -2528,6 +2528,61 @@ html[data-theme="dark"] #cameraSearchInput.camera-search-input {
   font-weight: 500;
 }
 
+.multi-char-status {
+  margin-bottom: 12px;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  transition: background-color 150ms var(--ease-out), border-color 150ms var(--ease-out), color 150ms var(--ease-out);
+}
+
+.multi-char-status.is-muted {
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+}
+
+.multi-char-status.is-active {
+  background: var(--success-bg);
+  border: 1px solid var(--success-border);
+  color: var(--success);
+  font-weight: 600;
+}
+
+.multi-char-guide {
+  margin-bottom: 18px;
+}
+
+.multi-char-steps {
+  margin: 0;
+  padding-left: 1.25rem;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  display: grid;
+  gap: 6px;
+}
+
+.export-multichar-badge {
+  display: inline-block;
+  margin-top: 10px !important;
+  padding: 6px 11px;
+  border-radius: var(--radius-sm);
+  background: var(--success-bg);
+  border: 1px solid var(--success-border);
+  color: var(--success) !important;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.export-multichar-badge[hidden] {
+  display: none;
+}
+
 @media (max-width: 640px) {
   .wizard-footer-right {
     width: 100%;
